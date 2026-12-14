@@ -1,110 +1,76 @@
 const fs = require('fs');
-const csv = require('csv-parser');
-const createCsvWriter = require('csv-writer').createObjectCsvWriter;
 const path = require('path');
-const { getClubStem, buildCanonicalLookup } = require('./clubNormalizer');
+const { buildCanonicalLookup } = require('./clubNormalizer');
+const { buildClubAliasesMap, getCanonicalTeamName, getNormalizedTeamKey } = require('../data/teamCanonicalizer');
+const {
+    readCsvFile,
+    sanitizeTeamName,
+    buildSortedAliasMatchers,
+    writeFileAtomic,
+    writeCsvAtomic
+} = require('./pipelineSafety');
 
-const INPUT_FILE = path.join(__dirname, '../data/all_teams.csv');
-const OUTPUT_FILE = path.join(__dirname, '../data/clean_teams.csv');
+const DEFAULT_INPUT_FILE = path.join(__dirname, '../data/all_teams.csv');
+const DEFAULT_OUTPUT_FILE = path.join(__dirname, '../data/clean_teams.csv');
+const DEFAULT_CLUB_MAPPINGS_FILE = path.join(__dirname, 'club_mappings.json');
+const DEFAULT_AI_MAPPINGS_FILE = path.join(__dirname, '../data/ai_team_mappings.json');
 
-// === 1. LOAD EXPLICIT CLUB MAPPINGS ===
-let CLUB_MAPPINGS = {};
-const CLUB_MAPPINGS_FILE = path.join(__dirname, 'club_mappings.json');
-if (fs.existsSync(CLUB_MAPPINGS_FILE)) {
-    try {
-        CLUB_MAPPINGS = JSON.parse(fs.readFileSync(CLUB_MAPPINGS_FILE, 'utf-8'));
-    } catch (e) {
-        console.warn("Could not parse club_mappings.json, continuing without explicit overrides.");
-    }
+function loadJsonIfExists(filePath) {
+    if (!fs.existsSync(filePath)) return {};
+    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }
 
-// === 2. LOAD AI MAPPINGS ===
-const AI_MAPPINGS_FILE = path.join(__dirname, '../data/ai_team_mappings.json');
-let aiMappings = {};
-if (fs.existsSync(AI_MAPPINGS_FILE)) {
-    try {
-        aiMappings = JSON.parse(fs.readFileSync(AI_MAPPINGS_FILE, 'utf-8'));
-    } catch (e) {
-        console.warn("Could not parse AI mappings, falling back to basic matching.");
-    }
-}
+async function cleanTeams({
+    inputFile = DEFAULT_INPUT_FILE,
+    outputFile = DEFAULT_OUTPUT_FILE,
+    clubMappingsFile = DEFAULT_CLUB_MAPPINGS_FILE,
+    aiMappingsFile = DEFAULT_AI_MAPPINGS_FILE
+} = {}) {
+    const CLUB_MAPPINGS = loadJsonIfExists(clubMappingsFile);
+    const aiMappings = loadJsonIfExists(aiMappingsFile);
 
-// === 3. PRE-PASS: COLLECT ALL CANDIDATE CLUB NAMES FOR CLUSTERING ===
-const discoveredClubs = new Set();
-Object.keys(CLUB_MAPPINGS).forEach(c => discoveredClubs.add(c));
+    const discoveredClubs = new Set();
+    Object.keys(CLUB_MAPPINGS).forEach((c) => discoveredClubs.add(c));
+    Object.values(aiMappings).forEach((m) => {
+        if (m && m.clubName && m.clubName !== 'Independent') {
+            discoveredClubs.add(m.clubName);
+        }
+    });
 
-// Add from existing AI mappings
-Object.values(aiMappings).forEach(m => {
-    if (m.clubName && m.clubName !== 'Independent') {
-        discoveredClubs.add(m.clubName);
-    }
-});
+    const canonicalEngine = buildCanonicalLookup(Array.from(discoveredClubs), CLUB_MAPPINGS);
 
-// Build the global canonical lookup engine
-const canonicalEngine = buildCanonicalLookup(Array.from(discoveredClubs), CLUB_MAPPINGS);
-
-// Reconcile and clean existing ai_team_mappings.json in-place
-let aiDirty = false;
-for (const [key, mapping] of Object.entries(aiMappings)) {
-    if (mapping.clubName) {
-        const canonical = canonicalEngine.getCanonical(mapping.clubName);
-        if (canonical !== mapping.clubName) {
-            mapping.clubName = canonical;
-            aiDirty = true;
+    let aiDirty = false;
+    for (const mapping of Object.values(aiMappings)) {
+        if (mapping && mapping.clubName) {
+            const canonical = canonicalEngine.getCanonical(mapping.clubName);
+            if (canonical !== mapping.clubName) {
+                mapping.clubName = canonical;
+                aiDirty = true;
+            }
         }
     }
-}
-if (aiDirty) {
-    fs.writeFileSync(AI_MAPPINGS_FILE, JSON.stringify(aiMappings, null, 2));
-    console.log("🔄 Synchronized and canonicalized cached AI team mappings.");
-}
-
-// Prepare regex fallback list sorted by length descending
-const sortedAliases = [];
-for (const [officialName, aliases] of Object.entries(CLUB_MAPPINGS)) {
-    for (const alias of aliases) {
-        sortedAliases.push({ 
-            alias: alias,
-            regex: new RegExp('\\b' + alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), 
-            officialName 
-        });
+    if (aiDirty) {
+        await writeFileAtomic(aiMappingsFile, JSON.stringify(aiMappings, null, 2));
+        console.log('🔄 Synchronized and canonicalized cached AI team mappings.');
     }
-}
-sortedAliases.sort((a, b) => b.alias.length - a.alias.length);
 
-function sanitizeTeamName(rawName) {
-    if (!rawName) return '';
-    let name = rawName.trim().replace(/\s+/g, ' ');
+    const sortedAliases = buildSortedAliasMatchers(CLUB_MAPPINGS);
+    const clubAliasesMap = buildClubAliasesMap(CLUB_MAPPINGS);
 
-    // Remove trailing state codes like (OH), (KY), (IN)
-    name = name.trim().replace(/\([A-Z]{2}\)$/i, '').trim();
+    const allTeams = [];
+    const seenSignatures = new Set();
 
-    // Remove repeated club prefix tokens at beginning, e.g. "Impact GFC Impact GFC GU14 Premier" -> "Impact GFC GU14 Premier"
-    name = name.replace(/^(\b[\w\s]{2,25}?\b)\s+\1\b/i, '$1');
-    name = name.replace(/^(\b[\w\s]{2,25}?\b)\s+\1\b/i, '$1');
+    console.log('🧼 Smart Refinery (with Deterministic Club Normalization & AI Deduplication) starting...');
 
-    return name.trim();
-}
+    const rawRows = await readCsvFile(inputFile);
+    for (const row of rawRows) {
+        if (!row.TEAM_NAME) continue;
 
-const { buildClubAliasesMap, getCanonicalTeamName, getNormalizedTeamKey } = require('../data/teamCanonicalizer');
-const clubAliasesMap = buildClubAliasesMap(CLUB_MAPPINGS);
-
-const allTeams = [];
-const seenSignatures = new Set(); // Tracks unique teams
-
-console.log("🧼 Smart Refinery (with Deterministic Club Normalization & AI Deduplication) starting...");
-
-fs.createReadStream(INPUT_FILE)
-    .pipe(csv())
-    .on('data', (row) => {
-        if (!row.TEAM_NAME) return;
-
-        let originalName = row.TEAM_NAME.trim();
-        let sanitized = sanitizeTeamName(originalName);
+        const originalName = row.TEAM_NAME.trim();
+        const sanitized = sanitizeTeamName(originalName);
         let teamName = sanitized;
-        let clubName = "Independent";
+        let clubName = 'Independent';
 
-        // 1. AI MATCHING (Primary)
         if (aiMappings[originalName]) {
             teamName = sanitizeTeamName(aiMappings[originalName].cleanName || teamName);
             clubName = aiMappings[originalName].clubName || clubName;
@@ -112,7 +78,6 @@ fs.createReadStream(INPUT_FILE)
             teamName = sanitizeTeamName(aiMappings[sanitized].cleanName || teamName);
             clubName = aiMappings[sanitized].clubName || clubName;
         } else {
-            // 2. FALLBACK SMART MATCHING
             for (const { regex, officialName } of sortedAliases) {
                 if (regex.test(teamName)) {
                     clubName = officialName;
@@ -120,49 +85,51 @@ fs.createReadStream(INPUT_FILE)
                 }
             }
 
-            if (clubName === "Independent") {
+            if (clubName === 'Independent') {
                 const words = teamName.split(' ');
-                if (words.length >= 2) {
-                    clubName = `${words[0]} ${words[1]}`;
-                } else {
-                    clubName = words[0];
-                }
+                clubName = words.length >= 2 ? `${words[0]} ${words[1]}` : words[0];
             }
         }
 
-        // Pass clubName through deterministic canonical lookup
         clubName = canonicalEngine.getCanonical(clubName);
-
-        // 3. CANONICAL TEAM NAME STANDARDIZATION
         teamName = getCanonicalTeamName(teamName, clubName, clubAliasesMap);
 
-        // 4. DE-DUPLICATION CHECK (Using Canonical Key)
         const teamKey = getNormalizedTeamKey(teamName, clubName, clubAliasesMap);
         const signature = `${teamKey}|${row.DIVISION}|${row.LEAGUE}`;
 
         if (seenSignatures.has(signature)) {
-            return;
+            continue;
         }
-
         seenSignatures.add(signature);
 
-        // 5. Update row
-        row.TEAM_NAME = teamName;
-        row.CLUB = clubName;
-        allTeams.push(row);
-    })
-    .on('end', async () => {
-        const csvWriter = createCsvWriter({
-            path: OUTPUT_FILE,
-            header: [
-                { id: 'LEAGUE', title: 'LEAGUE' },
-                { id: 'DIVISION', title: 'DIVISION' },
-                { id: 'TEAM_NAME', title: 'TEAM_NAME' },
-                { id: 'SCHEDULE_LINK', title: 'SCHEDULE_LINK' },
-                { id: 'CLUB', title: 'CLUB' }
-            ]
+        allTeams.push({
+            ...row,
+            TEAM_NAME: teamName,
+            CLUB: clubName
         });
+    }
 
-        await csvWriter.writeRecords(allTeams);
-        console.log(`✨ Cleaned & Deduplicated. Final count: ${allTeams.length} unique teams.`);
+    await writeCsvAtomic(
+        outputFile,
+        [
+            { id: 'LEAGUE', title: 'LEAGUE' },
+            { id: 'DIVISION', title: 'DIVISION' },
+            { id: 'TEAM_NAME', title: 'TEAM_NAME' },
+            { id: 'SCHEDULE_LINK', title: 'SCHEDULE_LINK' },
+            { id: 'CLUB', title: 'CLUB' }
+        ],
+        allTeams,
+        { minRecords: 1 }
+    );
+    console.log(`✨ Cleaned & Deduplicated. Final count: ${allTeams.length} unique teams.`);
+    return allTeams;
+}
+
+if (require.main === module) {
+    cleanTeams().catch((err) => {
+        console.error(err);
+        process.exitCode = 1;
     });
+}
+
+module.exports = { cleanTeams };

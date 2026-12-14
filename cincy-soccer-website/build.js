@@ -24,11 +24,13 @@ const LEAGUES_CONFIG = require(path.join(__dirname, '../data/leagues.js'));
 const TOURNAMENTS_CONFIG = require(path.join(__dirname, '../data/tournaments.js'));
 const CLUBS_CONFIG = require(path.join(__dirname, '../data/clubs.json'));
 const { buildClubAliasesMap, getNormalizedTeamKey } = require(path.join(__dirname, '../data/teamCanonicalizer.js'));
+const { sanitizeExternalUrl, safeJsonLd } = require('./securityHelpers.js');
 
+const CLUB_MAPPINGS_PATH = path.join(__dirname, '../cincy-soccer-scraper/club_mappings.json');
 let CLUB_MAPPINGS = {};
-try {
-    CLUB_MAPPINGS = JSON.parse(fs.readFileSync(path.join(__dirname, '../cincy-soccer-scraper/club_mappings.json'), 'utf-8'));
-} catch (e) {}
+if (fs.existsSync(CLUB_MAPPINGS_PATH)) {
+    CLUB_MAPPINGS = JSON.parse(fs.readFileSync(CLUB_MAPPINGS_PATH, 'utf-8'));
+}
 const clubAliasesMap = buildClubAliasesMap(CLUB_MAPPINGS);
 
 // TRACKER FOR SITEMAP
@@ -147,10 +149,13 @@ async function buildSite() {
     });
 
     if (fs.existsSync(TOURNAMENT_TEAMS_FILE)) {
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
             const rawDivisions = {};
-            fs.createReadStream(TOURNAMENT_TEAMS_FILE)
-                .pipe(csv())
+            const stream = fs.createReadStream(TOURNAMENT_TEAMS_FILE);
+            const parser = csv();
+            stream.on('error', reject);
+            parser.on('error', reject);
+            parser
                 .on('data', row => {
                     if (!row.TOURNAMENT || !row.TEAM_NAME) return;
 
@@ -205,13 +210,17 @@ async function buildSite() {
 
                     resolve();
                 });
+            stream.pipe(parser);
         });
     }
 
     // 4. READ MASTER TEAMS DATA
     await new Promise((resolve, reject) => {
-        fs.createReadStream(TEAMS_FILE)
-            .pipe(csv())
+        const stream = fs.createReadStream(TEAMS_FILE);
+        const parser = csv();
+        stream.on('error', reject);
+        parser.on('error', reject);
+        parser
             .on('data', (row) => {
                 if (!row.TEAM_NAME) return;
 
@@ -237,8 +246,8 @@ async function buildSite() {
                     clubGroups[clubKey].push(row);
                 }
             })
-            .on('error', reject)
             .on('end', resolve);
+        stream.pipe(parser);
     });
 
     console.log("📦 Master team data loaded.");
@@ -266,7 +275,7 @@ function formatTeamTitle(teamName, clubName, divisionInfo) {
 
     // 1. Remove duplicate prefix if teamName repeats clubName
     if (clubName && clubName.length >= 4) {
-        const escapedClub = clubName.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const escapedClub = clubName.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
         const pattern = new RegExp(`^${escapedClub}\\s+`, 'i');
         if (pattern.test(clean)) {
             const stripped = clean.replace(pattern, '').trim();
@@ -351,7 +360,9 @@ async function generateTeamPages(teamGroups, teamTournaments) {
             tournaments: teamTourneys,
             makeFilename: makeFilename,
             normalizeDivision: normalizeDivision,
-            leaguesConfig: LEAGUES_CONFIG
+            leaguesConfig: LEAGUES_CONFIG,
+            sanitizeExternalUrl: sanitizeExternalUrl,
+            safeJsonLd: safeJsonLd
         };
 
         const pageHtml = await ejs.renderFile(TEAM_TEMPLATE, templateData, { cache: true });
@@ -560,7 +571,9 @@ async function generatePages(groups, type) {
             clubWebsite: clubWebsite,
             divisionAbout: divisionAbout,
             makeFilename: makeFilename,
-            normalizeDivision: normalizeDivision
+            normalizeDivision: normalizeDivision,
+            sanitizeExternalUrl: sanitizeExternalUrl,
+            safeJsonLd: safeJsonLd
         };
 
         const pageHtml = await ejs.renderFile(TEMPLATE_FILE, templateData, { cache: true });
@@ -603,7 +616,9 @@ async function generateLeaguePages(leagueGroups) {
             clubAbout: null,
             divisionAbout: null,
             makeFilename: makeFilename,
-            normalizeDivision: normalizeDivision
+            normalizeDivision: normalizeDivision,
+            sanitizeExternalUrl: sanitizeExternalUrl,
+            safeJsonLd: safeJsonLd
         };
 
         const pageHtml = await ejs.renderFile(TEMPLATE_FILE, templateData, { cache: true });
@@ -650,7 +665,9 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
         isoDate: isoDate,
         currentSeason: CURRENT_SEASON,
         tournamentsData: tournamentsData,
-        makeFilename: makeFilename
+        makeFilename: makeFilename,
+        sanitizeExternalUrl: sanitizeExternalUrl,
+        safeJsonLd: safeJsonLd
     }, { cache: true });
     fs.writeFileSync(`${OUTPUT_DIR}/${hubFilename}`, hubHtml);
     sitemapUrls.push(hubFilename);
@@ -678,7 +695,9 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
             tournament: t,
             divisionsList: divisionsList,
             makeFilename: makeFilename,
-            normalizeDivision: normalizeDivision
+            normalizeDivision: normalizeDivision,
+            sanitizeExternalUrl: sanitizeExternalUrl,
+            safeJsonLd: safeJsonLd
         }, { cache: true });
 
         fs.writeFileSync(`${OUTPUT_DIR}/${filename}`, pageHtml);
@@ -721,78 +740,79 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
         lastUpdated: formattedDate,
         isoDate: isoDate,
         currentSeason: CURRENT_SEASON,
-        domain: DOMAIN
+        domain: DOMAIN,
+        sanitizeExternalUrl: sanitizeExternalUrl,
+        safeJsonLd: safeJsonLd
     }, { cache: true });
 
     fs.writeFileSync(`${OUTPUT_DIR}/index.html`, finalHtml);
     console.log("✅ Homepage updated!");
 
     // === GENERATE DIRECTORY PAGES & SEARCH INDEX ===
-    try {
-        const clubsPath = path.join(__dirname, 'clubs_template.ejs');
-        const clubsHtml = await ejs.renderFile(clubsPath, { 
-            title: "Cincinnati Soccer Clubs",
-            description: "Explore all youth soccer clubs in the Greater Cincinnati area, including team counts and league affiliations.",
-            canonicalUrl: `${DOMAIN}/clubs.html`,
-            type: "clubs",
-            clubsGroups, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN 
-        }, { cache: true });
-        fs.writeFileSync(`${OUTPUT_DIR}/clubs.html`, clubsHtml);
+    const clubsPath = path.join(__dirname, 'clubs_template.ejs');
+    const clubsHtml = await ejs.renderFile(clubsPath, { 
+        title: "Cincinnati Soccer Clubs",
+        description: "Explore all youth soccer clubs in the Greater Cincinnati area, including team counts and league affiliations.",
+        canonicalUrl: `${DOMAIN}/clubs.html`,
+        type: "clubs",
+        clubsGroups, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN,
+        sanitizeExternalUrl, safeJsonLd
+    }, { cache: true });
+    fs.writeFileSync(`${OUTPUT_DIR}/clubs.html`, clubsHtml);
 
-        const agesPath = path.join(__dirname, 'ages_template.ejs');
-        const agesHtml = await ejs.renderFile(agesPath, { 
-            title: "Cincinnati Soccer Divisions",
-            description: "Browse youth soccer divisions by age group and gender across Cincinnati.",
-            canonicalUrl: `${DOMAIN}/ages.html`,
-            type: "ages",
-            boysGroups, girlsGroups, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN 
-        }, { cache: true });
-        fs.writeFileSync(`${OUTPUT_DIR}/ages.html`, agesHtml);
+    const agesPath = path.join(__dirname, 'ages_template.ejs');
+    const agesHtml = await ejs.renderFile(agesPath, { 
+        title: "Cincinnati Soccer Divisions",
+        description: "Browse youth soccer divisions by age group and gender across Cincinnati.",
+        canonicalUrl: `${DOMAIN}/ages.html`,
+        type: "ages",
+        boysGroups, girlsGroups, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN,
+        sanitizeExternalUrl, safeJsonLd
+    }, { cache: true });
+    fs.writeFileSync(`${OUTPUT_DIR}/ages.html`, agesHtml);
 
-        const leaguesPath = path.join(__dirname, 'leagues_template.ejs');
-        const leaguesHtml = await ejs.renderFile(leaguesPath, { 
-            title: "Cincinnati Soccer Leagues",
-            description: "Discover local and regional youth soccer leagues operating in Greater Cincinnati, including CPL, BPYSL, OSSL, and CvC.",
-            canonicalUrl: `${DOMAIN}/leagues.html`,
-            type: "leagues",
-            leaguesData, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN 
-        }, { cache: true });
-        fs.writeFileSync(`${OUTPUT_DIR}/leagues.html`, leaguesHtml);
+    const leaguesPath = path.join(__dirname, 'leagues_template.ejs');
+    const leaguesHtml = await ejs.renderFile(leaguesPath, { 
+        title: "Cincinnati Soccer Leagues",
+        description: "Discover local and regional youth soccer leagues operating in Greater Cincinnati, including CPL, BPYSL, OSSL, and CvC.",
+        canonicalUrl: `${DOMAIN}/leagues.html`,
+        type: "leagues",
+        leaguesData, makeFilename, lastUpdated: formattedDate, isoDate, domain: DOMAIN,
+        sanitizeExternalUrl, safeJsonLd
+    }, { cache: true });
+    fs.writeFileSync(`${OUTPUT_DIR}/leagues.html`, leaguesHtml);
 
-        console.log("✅ Directory Pages updated!");
+    console.log("✅ Directory Pages updated!");
 
-        // Build Search Index JSON
-        let searchIndex = [];
-        
-        // Add Clubs
-        clubsGroups.forEach(c => searchIndex.push({name: c, type: 'club', url: `/club-${makeFilename(c)}`}));
-        
-        // Add Leagues
-        leaguesData.forEach(l => searchIndex.push({name: l.info.name, type: 'league', url: `/league-${makeFilename(l.info.id)}`}));
+    // Build Search Index JSON
+    let searchIndex = [];
+    
+    // Add Clubs
+    clubsGroups.forEach(c => searchIndex.push({name: c, type: 'club', url: `/club-${makeFilename(c)}`}));
+    
+    // Add Leagues
+    leaguesData.forEach(l => searchIndex.push({name: l.info.name, type: 'league', url: `/league-${makeFilename(l.info.id)}`}));
 
-        // Add Tournaments
-        tournamentsData.forEach(t => searchIndex.push({name: t.name, type: 'tournament', url: `/tournament-${t.id}.html`}));
-        
-        // Add Divisions
-        [...boysGroups, ...girlsGroups].forEach(g => {
-            const parts = g.split(' ');
-            const p0 = parts[0].toLowerCase();
-            const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
-            searchIndex.push({name: g, type: 'division', url: `/${p0}-${p1}.html`});
-        });
-        
-        // Add Teams
-        Object.entries(teamGroups).forEach(([teamName, rows]) => {
-            const clubName = rows[0] && rows[0].CLUB ? rows[0].CLUB : '';
-            searchIndex.push({name: teamName, type: 'team', url: `/team-${makeFilename(teamName)}`, club: clubName});
-        });
+    // Add Tournaments
+    tournamentsData.forEach(t => searchIndex.push({name: t.name, type: 'tournament', url: `/tournament-${t.id}.html`}));
+    
+    // Add Divisions
+    [...boysGroups, ...girlsGroups].forEach(g => {
+        const parts = g.split(' ');
+        const p0 = parts[0].toLowerCase();
+        const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
+        searchIndex.push({name: g, type: 'division', url: `/${p0}-${p1}.html`});
+    });
+    
+    // Add Teams
+    Object.entries(teamGroups).forEach(([teamName, rows]) => {
+        const clubName = rows[0] && rows[0].CLUB ? rows[0].CLUB : '';
+        searchIndex.push({name: teamName, type: 'team', url: `/team-${makeFilename(teamName)}`, club: clubName});
+    });
 
-        fs.writeFileSync(`${OUTPUT_DIR}/search-index.json`, JSON.stringify(searchIndex));
-        
-        console.log(`✅ Search index created with ${searchIndex.length} entries.`);
-    } catch (e) {
-        console.warn("⚠️ Skipping directory/search index generation (error).", e.message);
-    }
+    fs.writeFileSync(`${OUTPUT_DIR}/search-index.json`, JSON.stringify(searchIndex));
+    
+    console.log(`✅ Search index created with ${searchIndex.length} entries.`);
 }
 
 function getPriorityAndFreq(url) {
@@ -807,10 +827,10 @@ function getPriorityAndFreq(url) {
 function generateSitemap() {
     console.log("🗺️ Generating Sitemap...");
 
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
     const today = `${year}-${month}-${day}`;
 
     // Ensure core pages are included
@@ -856,11 +876,14 @@ Sitemap: ${DOMAIN}/sitemap.xml
 // === CLOUDFLARE HEADERS GENERATOR ===
 function generateHeaders() {
     console.log("🛡️ Generating Cloudflare _headers...");
-    const csp = `default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://stats.g.doubleclick.net https://cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; img-src 'self' data: https://images.unsplash.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://mirrors.creativecommons.org https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';`;
+    const csp = `default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://stats.g.doubleclick.net https://cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; img-src 'self' data: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';`;
 
     const content = `/*
   Content-Security-Policy: ${csp}
   X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   Cross-Origin-Opener-Policy: same-origin-allow-popups
 

@@ -1,7 +1,13 @@
-const csv = require('csv-parser');
 const fs = require('fs');
 const path = require('path');
-const { launchOptimizedPage, createCsvWriters } = require('./browserHelper');
+const { launchOptimizedPage } = require('./browserHelper');
+const {
+    CaptchaBlockedError,
+    assertNotCaptchaBlocked,
+    readCsvFile,
+    safeCloseBrowser,
+    createStagedCsvSession
+} = require('./pipelineSafety');
 
 const { parseTournamentArgs } = require('./tournamentFilter.js');
 
@@ -17,6 +23,10 @@ async function startTournamentHarvester() {
 
     if (isList) return;
 
+    if (matchedTournaments.length === 0) {
+        throw new Error(`No configured tournaments matched query: "${rawTargets.join(', ')}"`);
+    }
+
     const isFiltered = rawTargets.length > 0;
     const targetIds = new Set(matchedTournaments.map(t => t.id));
 
@@ -29,21 +39,12 @@ async function startTournamentHarvester() {
     }
     console.log("=======================================================");
 
-    const allDiscoveredDivisions = [];
     const divisionsFile = path.join(__dirname, '../data/scraped_tournament_divisions.csv');
-    
     if (!fs.existsSync(divisionsFile)) {
-        console.log("⚠️ No scraped_tournament_divisions.csv found. Run scrape-tournaments.js first.");
-        return;
+        throw new Error('No scraped_tournament_divisions.csv found. Run scrape-tournaments.js first.');
     }
 
-    await new Promise((resolve) => {
-        fs.createReadStream(divisionsFile)
-            .pipe(csv())
-            .on('data', (row) => allDiscoveredDivisions.push(row))
-            .on('end', () => resolve());
-    });
-
+    const allDiscoveredDivisions = await readCsvFile(divisionsFile);
     const divisionsToHarvest = isFiltered
         ? allDiscoveredDivisions.filter(d => targetIds.has(d.TOURNAMENT))
         : allDiscoveredDivisions;
@@ -54,29 +55,24 @@ async function startTournamentHarvester() {
     const retainedTeams = [];
 
     if (isFiltered && fs.existsSync(outputFile)) {
-        await new Promise((resolve) => {
-            fs.createReadStream(outputFile)
-                .pipe(csv())
-                .on('data', (row) => {
-                    if (row.TOURNAMENT && !targetIds.has(row.TOURNAMENT)) {
-                        retainedTeams.push({
-                            tournament: row.TOURNAMENT,
-                            division: row.DIVISION || row.division,
-                            team: row.TEAM_NAME || row.team,
-                            clubRaw: row.CLUB_RAW || row.clubRaw || '',
-                            state: row.STATE || row.state || '',
-                            scheduleLink: row.SCHEDULE_LINK || row.scheduleLink || '',
-                            platform: row.PLATFORM || row.platform || ''
-                        });
-                    }
-                })
-                .on('end', resolve);
-        });
+        const existingRows = await readCsvFile(outputFile);
+        for (const row of existingRows) {
+            if (row.TOURNAMENT && !targetIds.has(row.TOURNAMENT)) {
+                retainedTeams.push({
+                    tournament: row.TOURNAMENT,
+                    division: row.DIVISION || row.division,
+                    team: row.TEAM_NAME || row.team,
+                    clubRaw: row.CLUB_RAW || row.clubRaw || '',
+                    state: row.STATE || row.state || '',
+                    scheduleLink: row.SCHEDULE_LINK || row.scheduleLink || '',
+                    platform: row.PLATFORM || row.platform || ''
+                });
+            }
+        }
         console.log(`📂 Preserving ${retainedTeams.length} existing teams for untouched tournaments.`);
     }
 
-    // Initialize output file with retained teams (or empty if full scrape)
-    const { initWriter, appendWriter } = createCsvWriters(
+    const session = createStagedCsvSession(
         outputFile,
         [
             { id: 'tournament', title: 'TOURNAMENT' },
@@ -88,71 +84,101 @@ async function startTournamentHarvester() {
             { id: 'platform', title: 'PLATFORM' }
         ]
     );
-    await initWriter.writeRecords(retainedTeams);
 
     let totalHarvestedThisRun = 0;
+    let failedDivisions = 0;
 
-    for (let i = 0; i < divisionsToHarvest.length; i += BATCH_SIZE) {
-        const batch = divisionsToHarvest.slice(i, i + BATCH_SIZE);
-        console.log(`\n📦 Processing Batch ${Math.floor(i / BATCH_SIZE) + 1} of ${Math.ceil(divisionsToHarvest.length / BATCH_SIZE)} (Divisions ${i + 1} to ${i + batch.length})...`);
-        
-        const { browser, page } = await launchOptimizedPage({
-            blockedResourceTypes: ['image', 'font', 'media'],
-            userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            headless: 'new'
-        });
-        
-        const batchResults = [];
+    try {
+        await session.init(retainedTeams);
 
-        for (const division of batch) {
-            const divName = division.DIVISION_NAME || division.division;
-            const linkUrl = division.LINK_URL || division.url;
-            const platform = division.PLATFORM || division.platform;
-            const tourneyId = division.TOURNAMENT || division.tournament;
-
-            console.log(`   Visiting: [${tourneyId}] ${divName}`);
+        for (let i = 0; i < divisionsToHarvest.length; i += BATCH_SIZE) {
+            const batch = divisionsToHarvest.slice(i, i + BATCH_SIZE);
+            console.log(`\n📦 Processing Batch ${Math.floor(i / BATCH_SIZE) + 1} of ${Math.ceil(divisionsToHarvest.length / BATCH_SIZE)} (Divisions ${i + 1} to ${i + batch.length})...`);
             
-            let success = false;
-            let attempt = 0;
+            const { browser, page } = await launchOptimizedPage({
+                blockedResourceTypes: ['image', 'font', 'media'],
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                headless: 'new'
+            });
+            
+            const batchResults = [];
 
-            while (attempt < 2 && !success) {
-                attempt++;
-                try {
-                    await page.goto(linkUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
+            try {
+                for (const division of batch) {
+                    const divName = division.DIVISION_NAME || division.division;
+                    const linkUrl = division.LINK_URL || division.url;
+                    const platform = division.PLATFORM || division.platform;
+                    const tourneyId = division.TOURNAMENT || division.tournament;
 
-                    let teamsOnPage = [];
-                    if (platform === 'GotSport') {
-                        teamsOnPage = await gotsportAdapter.extractTeamsFromDivision(page, divName, tourneyId);
-                    } else if (platform === 'Exposure') {
-                        teamsOnPage = await exposureAdapter.extractTeamsFromDivision(page, divName, tourneyId);
-                    } else if (platform === 'TourneyCentral') {
-                        teamsOnPage = await tourneycentralAdapter.extractTeamsFromDivision(page, divName, tourneyId);
-                    } else {
-                        teamsOnPage = await gotsportAdapter.extractTeamsFromDivision(page, divName, tourneyId);
+                    console.log(`   Visiting: [${tourneyId}] ${divName}`);
+                    
+                    let success = false;
+                    let attempt = 0;
+
+                    while (attempt < 2 && !success) {
+                        attempt++;
+                        try {
+                            await page.goto(linkUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
+                            await assertNotCaptchaBlocked(page, `[${tourneyId}] ${divName}`);
+
+                            let teamsOnPage = [];
+                            if (platform === 'GotSport') {
+                                teamsOnPage = await gotsportAdapter.extractTeamsFromDivision(page, divName, tourneyId);
+                            } else if (platform === 'Exposure') {
+                                teamsOnPage = await exposureAdapter.extractTeamsFromDivision(page, divName, tourneyId);
+                            } else if (platform === 'TourneyCentral') {
+                                teamsOnPage = await tourneycentralAdapter.extractTeamsFromDivision(page, divName, tourneyId);
+                            } else {
+                                teamsOnPage = await gotsportAdapter.extractTeamsFromDivision(page, divName, tourneyId);
+                            }
+
+                            console.log(`      -> Found ${teamsOnPage.length} teams.`);
+                            batchResults.push(...teamsOnPage);
+                            success = true;
+                            await sleep(200); 
+
+                        } catch (error) {
+                            if (error instanceof CaptchaBlockedError) {
+                                throw error;
+                            }
+                            console.log(`      ⚠️ Attempt ${attempt} failed for ${divName}: ${error.message}`);
+                        }
                     }
 
-                    console.log(`      -> Found ${teamsOnPage.length} teams.`);
-                    batchResults.push(...teamsOnPage);
-                    success = true;
-                    await sleep(200); 
-
-                } catch (error) {
-                    console.log(`      ⚠️ Attempt ${attempt} failed for ${divName}: ${error.message}`);
+                    if (!success) {
+                        failedDivisions++;
+                    }
                 }
+            } finally {
+                await safeCloseBrowser(browser);
             }
+
+            if (batchResults.length > 0) {
+                await session.append(batchResults);
+                totalHarvestedThisRun += batchResults.length;
+                console.log(`   💾 Staged ${batchResults.length} tournament teams from this batch.`);
+            }
+
+            await sleep(400);
         }
 
-        if (batchResults.length > 0) {
-            await appendWriter.writeRecords(batchResults);
-            totalHarvestedThisRun += batchResults.length;
-            console.log(`   💾 Saved ${batchResults.length} tournament teams from this batch.`);
+        if (failedDivisions > 0) {
+            throw new Error(
+                `Aborted: ${failedDivisions} tournament division(s) failed to harvest. Existing all_tournament_teams.csv preserved.`
+            );
         }
 
-        await browser.close();
-        await sleep(400);
+        if (divisionsToHarvest.length > 0 && totalHarvestedThisRun === 0) {
+            throw new Error('Zero tournament teams harvested across target divisions. Aborting without overwriting all_tournament_teams.csv.');
+        }
+
+        const allowEmpty = divisionsToHarvest.length === 0 && retainedTeams.length === 0;
+        await session.commit({ minRecords: retainedTeams.length, allowEmpty });
+        console.log(`\n✅ Tournament harvesting complete! (${totalHarvestedThisRun} fresh teams + ${retainedTeams.length} retained teams saved atomically in 'all_tournament_teams.csv')\n`);
+    } catch (err) {
+        session.abort();
+        throw err;
     }
-
-    console.log(`\n✅ Tournament harvesting complete! (${totalHarvestedThisRun} fresh teams + ${retainedTeams.length} retained teams saved in 'all_tournament_teams.csv')\n`);
 }
 
 startTournamentHarvester().catch((err) => {

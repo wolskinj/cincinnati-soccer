@@ -416,37 +416,39 @@
                 <% tournamentsData.forEach(function(t) { 
                     const tournamentUrl = `tournament-${t.id}.html`;
                     const venueNames = t.venues ? t.venues.map(v => v.name).join(', ') : 'Cincinnati, OH';
+                    const safeUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.url) : '';
+                    const safeWebsite = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.website) : '';
                 %>
-                <div class="tournament-card" data-search="<%- t.name.toLowerCase() %> <%- (t.hostClub || '').toLowerCase() %> <%- venueNames.toLowerCase() %>">
+                <div class="tournament-card" data-search="<%= t.name.toLowerCase() %> <%= (t.hostClub || '').toLowerCase() %> <%= venueNames.toLowerCase() %>">
                     <div class="tournament-header-row">
                         <h2 class="tournament-title">
-                            <a href="<%- tournamentUrl %>"><%- t.name %></a>
+                            <a href="<%= tournamentUrl %>"><%= t.name %></a>
                         </h2>
                         <% if (t.platform) { %>
-                            <span class="platform-badge"><%- t.platform %></span>
+                            <span class="platform-badge"><%= t.platform %></span>
                         <% } %>
                     </div>
 
                     <div class="tournament-meta">
-                        <span>📅 <strong><%- t.dates %></strong></span>
+                        <span>📅 <strong><%= t.dates %></strong></span>
                         <% if (t.hostClub) { %>
-                            <span>⚽ Host: <strong><%- t.hostClub %></strong></span>
+                            <span>⚽ Host: <strong><%= t.hostClub %></strong></span>
                         <% } %>
-                        <span>📍 <%- venueNames %></span>
+                        <span>📍 <%= venueNames %></span>
                         <% if (t.teamCount) { %>
-                            <span>👥 <strong><%- t.teamCount %> Teams Registered</strong></span>
+                            <span>👥 <strong><%= t.teamCount %> Teams Registered</strong></span>
                         <% } %>
                     </div>
 
-                    <p class="tournament-desc"><%- t.about %></p>
+                    <p class="tournament-desc"><%= t.about %></p>
 
                     <div class="tournament-actions">
-                        <% if (t.url) { %>
-                            <a href="<%- t.url %>" class="btn-primary" target="_blank" rel="noopener">Official Schedule &amp; Brackets ➜</a>
+                        <% if (safeUrl) { %>
+                            <a href="<%= safeUrl %>" class="btn-primary" target="_blank" rel="noopener noreferrer">Official Schedule &amp; Brackets ➜</a>
                         <% } %>
-                        <a href="<%- tournamentUrl %>" class="btn-secondary">View Participating Teams ➜</a>
-                        <% if (t.website && t.website !== t.url) { %>
-                            <a href="<%- t.website %>" class="btn-secondary" target="_blank" rel="noopener">Tournament Website ➜</a>
+                        <a href="<%= tournamentUrl %>" class="btn-secondary">View Participating Teams ➜</a>
+                        <% if (safeWebsite && t.website !== t.url) { %>
+                            <a href="<%= safeWebsite %>" class="btn-secondary" target="_blank" rel="noopener noreferrer">Tournament Website ➜</a>
                         <% } %>
                     </div>
                 </div>

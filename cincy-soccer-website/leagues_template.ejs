@@ -337,12 +337,12 @@
             <div id="league-section" class="directory-section">
                 <h3>Leagues</h3>
                 <div class="link-grid">
-                    <% leaguesData.forEach(function(l) { 
-                        const seasonLabel=l.info.season ? `<span style="font-size:0.75em; color:#64748b; display:block; margin-top:5px; font-weight:normal;">${l.info.season}</span>` : '';
-                    %>
-                        <a href="league-<%- makeFilename(l.info.id) %>" class="dir-link" style="padding: 20px;">
-                            <span style="font-size: 1.1rem;"><%- l.info.name %></span>
-                            <%- seasonLabel %>
+                    <% leaguesData.forEach(function(l) { %>
+                        <a href="league-<%= makeFilename(l.info.id) %>" class="dir-link" style="padding: 20px;">
+                            <span style="font-size: 1.1rem;"><%= l.info.name %></span>
+                            <% if (l.info.season) { %>
+                                <span style="font-size:0.75em; color:#64748b; display:block; margin-top:5px; font-weight:normal;"><%= l.info.season %></span>
+                            <% } %>
                         </a>
                     <% }); %>
                 </div>

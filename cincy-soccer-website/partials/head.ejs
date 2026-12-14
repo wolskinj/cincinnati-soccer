@@ -40,9 +40,9 @@ let activeSeason = typeof currentSeason !== 'undefined' && currentSeason ? curre
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <!-- 2. Primary Title & SEO Metadata -->
-<title><%- metaTitle %></title>
-<meta name="description" content="<%- metaDesc %>">
-<link rel="canonical" href="<%- currentUrl %>">
+<title><%= metaTitle %></title>
+<meta name="description" content="<%= metaDesc %>">
+<link rel="canonical" href="<%= currentUrl %>">
 <meta name="theme-color" content="#002147">
 
 <!-- 3. Early Network Resource Hints & Asynchronous External Scripts -->
@@ -59,29 +59,29 @@ let activeSeason = typeof currentSeason !== 'undefined' && currentSeason ? curre
 
 <!-- 5. Resource Discovery Feeds & Data Freshness Signals -->
 <link rel="alternate" type="application/json" title="Cincinnati Soccer Directory Search Index" href="/search-index.json">
-<meta property="article:modified_time" content="<%- modDate %>">
-<meta property="og:updated_time" content="<%- modDate %>">
+<meta property="article:modified_time" content="<%= modDate %>">
+<meta property="og:updated_time" content="<%= modDate %>">
 
 <!-- 6. Open Graph Social Media Meta Tags -->
 <meta property="og:site_name" content="cincinnati.soccer">
 <meta property="og:locale" content="en_US">
 <meta property="og:type" content="website">
-<meta property="og:url" content="<%- currentUrl %>">
-<meta property="og:title" content="<%- metaTitle %>">
-<meta property="og:description" content="<%- metaDesc %>">
-<meta property="og:image" content="<%- shareImage %>">
-<meta property="og:image:secure_url" content="<%- shareImage %>">
+<meta property="og:url" content="<%= currentUrl %>">
+<meta property="og:title" content="<%= metaTitle %>">
+<meta property="og:description" content="<%= metaDesc %>">
+<meta property="og:image" content="<%= shareImage %>">
+<meta property="og:image:secure_url" content="<%= shareImage %>">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="<%- shareImageAlt %>">
+<meta property="og:image:alt" content="<%= shareImageAlt %>">
 
 <!-- 7. Twitter Card Meta Tags -->
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="<%- metaTitle %>">
-<meta name="twitter:description" content="<%- metaDesc %>">
-<meta name="twitter:image" content="<%- shareImage %>">
-<meta name="twitter:image:alt" content="<%- shareImageAlt %>">
+<meta name="twitter:title" content="<%= metaTitle %>">
+<meta name="twitter:description" content="<%= metaDesc %>">
+<meta name="twitter:image" content="<%= shareImage %>">
+<meta name="twitter:image:alt" content="<%= shareImageAlt %>">
 
 <!-- 8. JSON-LD Structured Data (Schema.org) -->
 <%
@@ -155,17 +155,19 @@ if (typeof type !== 'undefined' && type === 'team') {
 
   if (tObj.startDate) sportsEventSchema.startDate = tObj.startDate;
   if (tObj.endDate) sportsEventSchema.endDate = tObj.endDate;
+  const safeOrgUrl = (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tObj.website) : '') || currentUrl;
+  const safeOfferUrl = (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tObj.url || tObj.website) : '') || currentUrl;
   if (tObj.hostClub) {
     sportsEventSchema.organizer = {
       "@type": "SportsOrganization",
       "name": tObj.hostClub,
-      "url": tObj.website || currentUrl
+      "url": safeOrgUrl
     };
   }
   if (tObj.url || tObj.website) {
     sportsEventSchema.offers = {
       "@type": "Offer",
-      "url": tObj.url || tObj.website || currentUrl,
+      "url": safeOfferUrl,
       "price": "0",
       "priceCurrency": "USD",
       "availability": "https://schema.org/InStock",
@@ -602,7 +604,12 @@ if (currentUrl !== (domain + '/')) {
     });
 }
 %>
+<%
+const serializeJsonLd = typeof safeJsonLd === 'function'
+    ? safeJsonLd
+    : (obj) => JSON.stringify(obj, null, 2).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+%>
 <script type="application/ld+json">
-<%- JSON.stringify(schemaBlocks, null, 2) %>
+<%- serializeJsonLd(schemaBlocks) %>
 </script>
 

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node validate.js",
+    "test": "node validate.js && node --test test/*.test.js",
     "build": "npm run test && node build.js"
   },
   "repository": {

@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const csv = require('csv-parser');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { buildCanonicalLookup } = require('./clubNormalizer');
+const { readCsvFile, writeFileAtomic } = require('./pipelineSafety');
 
 const INPUT_CSV = path.join(__dirname, '../data/all_teams.csv');
 const MAPPINGS_FILE = path.join(__dirname, '../data/ai_team_mappings.json');
@@ -61,26 +61,18 @@ async function run() {
     // 4. Extract unique teams from CSVs
     const uniqueTeams = new Set();
     if (fs.existsSync(INPUT_CSV)) {
-        await new Promise((resolve) => {
-            fs.createReadStream(INPUT_CSV)
-                .pipe(csv())
-                .on('data', (row) => {
-                    if (row.TEAM_NAME) uniqueTeams.add(row.TEAM_NAME.trim());
-                })
-                .on('end', resolve);
-        });
+        const leagueRows = await readCsvFile(INPUT_CSV);
+        for (const row of leagueRows) {
+            if (row.TEAM_NAME) uniqueTeams.add(row.TEAM_NAME.trim());
+        }
     }
 
     const TOURNAMENT_INPUT_CSV = path.join(__dirname, '../data/all_tournament_teams.csv');
     if (fs.existsSync(TOURNAMENT_INPUT_CSV)) {
-        await new Promise((resolve) => {
-            fs.createReadStream(TOURNAMENT_INPUT_CSV)
-                .pipe(csv())
-                .on('data', (row) => {
-                    if (row.TEAM_NAME) uniqueTeams.add(row.TEAM_NAME.trim());
-                })
-                .on('end', resolve);
-        });
+        const tournRows = await readCsvFile(TOURNAMENT_INPUT_CSV);
+        for (const row of tournRows) {
+            if (row.TEAM_NAME) uniqueTeams.add(row.TEAM_NAME.trim());
+        }
     }
 
     console.log(`Found ${uniqueTeams.size} unique teams across leagues and tournaments.`);
@@ -142,7 +134,7 @@ ${JSON.stringify(batch)}
         let success = false;
         let retries = 0;
 
-        while (!success && retries < 3) {
+        while (!success && retries < 5) {
             try {
                 const response = await ai.models.generateContent({
                     model: 'gemini-2.5-flash',
@@ -164,8 +156,8 @@ ${JSON.stringify(batch)}
                     }
                 }
 
-                // Save after each batch
-                fs.writeFileSync(MAPPINGS_FILE, JSON.stringify(existingMappings, null, 2));
+                // Save after each batch atomically
+                await writeFileAtomic(MAPPINGS_FILE, JSON.stringify(existingMappings, null, 2));
                 success = true;
 
                 // Wait 5 seconds between batches to respect 15 RPM rate limits
@@ -180,9 +172,7 @@ ${JSON.stringify(batch)}
                     console.warn(`⚠️ Temporary error on batch ${batchNum} (${error.status || '503'}). Pausing for ${waitTime / 1000}s before retry ${retries}/5...`);
                     await new Promise(r => setTimeout(r, waitTime));
                 } else {
-                    console.error(`❌ Error processing batch ${batchNum}:`, error.message || error);
-                    console.error("Aborting remaining AI mapping for this run.");
-                    return;
+                    throw new Error(`AI mapping failed on batch ${batchNum}: ${error.message || error}`);
                 }
             }
         }

@@ -1,0 +1,193 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const ejs = require('ejs');
+
+const { sanitizeExternalUrl, safeJsonLd, isSafeSearchUrl, decodeBasicEntities } = require('../securityHelpers');
+
+test('sanitizeExternalUrl accepts http/https and rejects dangerous schemes', () => {
+    assert.equal(sanitizeExternalUrl(' https://example.com/path?a=1 '), 'https://example.com/path?a=1');
+    assert.equal(sanitizeExternalUrl('http://example.org'), 'http://example.org/');
+    assert.equal(sanitizeExternalUrl('javascript:alert(1)'), '');
+    assert.equal(sanitizeExternalUrl('JavaScript:alert(1)'), '');
+    assert.equal(sanitizeExternalUrl('vbscript:msgbox(1)'), '');
+    assert.equal(sanitizeExternalUrl('file:///C:/Windows/win.ini'), '');
+    assert.equal(sanitizeExternalUrl('data:text/html,<script>alert(1)</script>'), '');
+    assert.equal(sanitizeExternalUrl('//evil.example/phish'), '');
+    assert.equal(sanitizeExternalUrl('   '), '');
+    assert.equal(sanitizeExternalUrl(null), '');
+});
+
+test('safeJsonLd escapes closing script tags while remaining valid JSON', () => {
+    const payload = {
+        name: 'Team </script><script>alert(1)</script> & Co',
+        desc: 'Test > < \u2028\u2029'
+    };
+    const serialized = safeJsonLd(payload);
+    assert.doesNotMatch(serialized, /<\/script>/i);
+    assert.doesNotMatch(serialized, /[<>]/);
+
+    const parsed = JSON.parse(serialized);
+    assert.equal(parsed.name, payload.name);
+    assert.equal(parsed.desc, payload.desc);
+});
+
+test('isSafeSearchUrl allows root-relative and http/https URLs but blocks //, backslash, and scheme bypasses', () => {
+    assert.equal(isSafeSearchUrl('/team-foo.html'), true);
+    assert.equal(isSafeSearchUrl('https://cincinnati.soccer/clubs.html'), true);
+    assert.equal(isSafeSearchUrl('//evil.com/steal'), false);
+    assert.equal(isSafeSearchUrl('/\\evil.com/steal'), false);
+    assert.equal(isSafeSearchUrl('/\t/evil.com/steal'), false);
+    assert.equal(isSafeSearchUrl('/\n//evil.com/steal'), false);
+    assert.equal(isSafeSearchUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeSearchUrl('data:text/html,hi'), false);
+});
+
+test('decodeBasicEntities decodes standard HTML entities accurately', () => {
+    assert.equal(decodeBasicEntities('Lord&#39;s Gym &amp; &quot;Friends&quot;'), 'Lord\'s Gym & "Friends"');
+});
+
+test('EJS head, template, team_template, and tournament_template escape adversarial inputs and fail closed on unsafe URLs', async () => {
+    const headPath = path.join(__dirname, '../partials/head.ejs');
+    const renderedHead = await ejs.renderFile(headPath, {
+        title: 'Evil </script><script>alert(1)</script>',
+        description: 'Desc " onclick="alert(1)" <script>bad()</script>',
+        canonicalUrl: 'https://cincinnati.soccer/team-test.html',
+        type: 'team',
+        teamName: 'FC "</script><script>alert(1)</script>',
+        teamRows: [{ CLUB: 'Club "XSS"', DIVISION: 'Boys U11', LEAGUE: 'CPL' }],
+        domain: 'https://cincinnati.soccer',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        safeJsonLd,
+        sanitizeExternalUrl
+    });
+
+    assert.doesNotMatch(renderedHead, /<script>alert\(1\)<\/script>/i);
+    assert.doesNotMatch(renderedHead, /" onclick="alert\(1\)/);
+    assert.match(renderedHead, /(?:&quot;|&#34;) onclick=(?:&quot;|&#34;)alert\(1\)(?:&quot;|&#34;)/);
+
+    const renderedSportsEventHead = await ejs.renderFile(headPath, {
+        title: 'Tournament Test',
+        description: 'Tournament desc',
+        canonicalUrl: 'https://cincinnati.soccer/tournament-test.html',
+        type: 'tournament',
+        tournament: {
+            name: 'Spring Cup',
+            hostClub: 'Host FC',
+            url: 'javascript:alert(1)',
+            website: 'javascript:alert(2)',
+            venues: [{ name: 'Park', city: 'Cincinnati, OH' }]
+        },
+        domain: 'https://cincinnati.soccer',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        safeJsonLd,
+        sanitizeExternalUrl
+    });
+    assert.doesNotMatch(renderedSportsEventHead, /javascript:alert/i);
+
+    const tplPath = path.join(__dirname, '../template.ejs');
+    const renderedTpl = await ejs.renderFile(tplPath, {
+        title: "Lord's Gym",
+        type: 'club',
+        description: 'Club desc',
+        canonicalUrl: 'https://cincinnati.soccer/club-lord-s-gym.html',
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 14, 2026',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        teams: [{
+            TEAM_NAME: 'Team <b>XSS</b>',
+            CLUB: "Lord's Gym",
+            DIVISION: 'Boys U11',
+            LEAGUE: 'CPL'
+        }],
+        seasonInfo: 'Spring 2027',
+        seasonLink: 'javascript:alert(1)',
+        leagueWebsite: ' //evil.example ',
+        leagueAbout: null,
+        clubAbout: 'About <img src=x onerror=alert(1)>',
+        clubWebsite: 'javascript:alert(2)',
+        divisionAbout: null,
+        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        normalizeDivision: () => ({ gender: 'Boys', age: 'U11', label: 'Boys U11' }),
+        sanitizeExternalUrl,
+        safeJsonLd
+    });
+
+    assert.doesNotMatch(renderedTpl, /javascript:alert/i);
+    assert.doesNotMatch(renderedTpl, /\/\/evil\.example/);
+    assert.doesNotMatch(renderedTpl, /<img src=x onerror=alert\(1\)>/i);
+    assert.match(renderedTpl, /&lt;b&gt;XSS&lt;\/b&gt;/);
+    assert.doesNotMatch(renderedTpl, /&amp;#39;/);
+    assert.match(renderedTpl, /Lord&#39;s Gym/);
+
+    const teamTplPath = path.join(__dirname, '../team_template.ejs');
+    const renderedTeamTpl = await ejs.renderFile(teamTplPath, {
+        title: "Lord's Gym BU10",
+        teamName: "Lord's Gym BU10",
+        type: 'team',
+        description: 'Team desc',
+        canonicalUrl: 'https://cincinnati.soccer/team-test.html',
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 14, 2026',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        teamRows: [{
+            TEAM_NAME: "Lord's Gym BU10",
+            CLUB: "Lord's Gym",
+            DIVISION: 'Boys U10',
+            LEAGUE: 'CPL',
+            SCHEDULE_LINK: 'javascript:alert(9)'
+        }],
+        tournaments: [{
+            id: 'spring-cup',
+            name: 'Spring <Cup>',
+            division: 'U10',
+            dates: 'May 1-3',
+            scheduleLink: 'data:text/html,xss'
+        }],
+        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
+        leaguesConfig: [{ id: 'CPL', name: 'Cardinal Premier League' }],
+        sanitizeExternalUrl,
+        safeJsonLd
+    });
+    assert.doesNotMatch(renderedTeamTpl, /javascript:alert/i);
+    assert.doesNotMatch(renderedTeamTpl, /data:text\/html/i);
+    assert.match(renderedTeamTpl, /Spring &lt;Cup&gt;/);
+
+    const tournTplPath = path.join(__dirname, '../tournament_template.ejs');
+    const renderedTournTpl = await ejs.renderFile(tournTplPath, {
+        title: 'Spring Cup',
+        description: 'Tourn desc',
+        canonicalUrl: 'https://cincinnati.soccer/tournament-spring.html',
+        type: 'tournament',
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 14, 2026',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        tournament: {
+            id: 'spring-cup',
+            name: 'Spring "Cup"',
+            dates: 'May 1-3',
+            hostClub: 'Host FC',
+            url: 'javascript:alert(3)',
+            website: 'vbscript:msgbox(1)',
+            venues: [{ name: 'Park', city: 'Cincinnati, OH' }],
+            about: 'About <script>x()</script>'
+        },
+        divisionsList: [{
+            name: 'BU10 "Gold"',
+            teams: [{ TEAM_NAME: 'Team "X"', CLUB: 'Club "Y"', IS_LOCAL_CLUB: 'false' }]
+        }],
+        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
+        sanitizeExternalUrl,
+        safeJsonLd
+    });
+    assert.doesNotMatch(renderedTournTpl, /javascript:alert/i);
+    assert.doesNotMatch(renderedTournTpl, /vbscript:msgbox/i);
+    assert.doesNotMatch(renderedTournTpl, /<script>x\(\)<\/script>/i);
+});
