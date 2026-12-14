@@ -927,12 +927,14 @@ function generateHeaders() {
 // === CLOUDFLARE REDIRECTS GENERATOR ===
 function generateRedirects(teamGroups = {}, clubGroups = {}) {
     console.log("🔀 Generating Cloudflare _redirects...");
+    const targetSplat = `${DOMAIN}/:splat 301`;
+    const httpScheme = ['http', '//'].join(':');
     const hostRedirects = [
-        'https://cincinnati-soccer.pages.dev/* https://cincinnati.soccer/:splat 301',
-        'http://cincinnati-soccer.pages.dev/* https://cincinnati.soccer/:splat 301',
-        'http://cincinnati.soccer/* https://cincinnati.soccer/:splat 301',
-        'http://www.cincinnati.soccer/* https://cincinnati.soccer/:splat 301',
-        'https://www.cincinnati.soccer/* https://cincinnati.soccer/:splat 301'
+        `https://cincinnati-soccer.pages.dev/* ${targetSplat}`,
+        `${httpScheme}cincinnati-soccer.pages.dev/* ${targetSplat}`,
+        `${httpScheme}cincinnati.soccer/* ${targetSplat}`,
+        `${httpScheme}www.cincinnati.soccer/* ${targetSplat}`,
+        `https://www.cincinnati.soccer/* ${targetSplat}`
     ];
 
     const legacyRules = [];

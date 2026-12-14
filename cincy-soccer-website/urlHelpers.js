@@ -2,12 +2,18 @@
  * Shared slug and extensionless Pretty URL helpers for cincinnati.soccer.
  */
 
+function collapseToKebab(value) {
+    const dashed = String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    let start = 0;
+    let end = dashed.length;
+    while (start < end && dashed[start] === '-') start++;
+    while (end > start && dashed[end - 1] === '-') end--;
+    return dashed.slice(start, end);
+}
+
 function makeSlug(name, prefix = '') {
     if (!name) return prefix ? `${prefix}unknown` : 'unknown';
-    const collapsed = String(name)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
+    const collapsed = collapseToKebab(name);
     return prefix + (collapsed || 'unknown');
 }
 
@@ -28,7 +34,7 @@ function makeAgeSlug(groupName) {
     if (!groupName || typeof groupName !== 'string') return '';
     const parts = groupName.trim().split(/\s+/);
     if (parts.length < 2) return '';
-    const genderSlug = parts[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const genderSlug = collapseToKebab(parts[0]);
     if (genderSlug !== 'boys' && genderSlug !== 'girls') return '';
     const ageSlug = makeSlug(parts.slice(1).join(' '));
     if (!ageSlug || ageSlug === 'unknown') return '';
