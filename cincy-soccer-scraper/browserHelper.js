@@ -1,21 +1,45 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const createCsvWriter = require('csv-writer').createObjectCsvWriter;
-const { safeCloseBrowser } = require('./pipelineSafety');
+const { safeCloseBrowser, isHeadedMode } = require('./pipelineSafety');
+
+function createHeadedSessionProfile(headed) {
+    if (!headed) return null;
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'cincy-chrome-'));
+}
+
+function cleanupSessionProfile(profileDir) {
+    if (!profileDir) return;
+    try {
+        fs.rmSync(profileDir, { recursive: true, force: true });
+    } catch (e) {
+        // Best-effort cleanup for temporary session profile
+    }
+}
 
 /**
- * Launches a headless Puppeteer browser and page with request interception
- * blocking non-essential resource types.
+ * Launches a Puppeteer browser and page with request interception
+ * blocking non-essential resource types when running headless.
  */
 async function launchOptimizedPage({
     blockedResourceTypes = ['image', 'font', 'media'],
     userAgent = null,
-    headless = undefined
+    headless = undefined,
+    userDataDir = null
 } = {}) {
+    const useHeaded = headless === false || (headless === undefined && isHeadedMode());
     const launchOptions = {
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
         protocolTimeout: 60000
     };
-    if (headless !== undefined) {
+    if (useHeaded) {
+        launchOptions.headless = false;
+    } else if (headless !== undefined) {
         launchOptions.headless = headless;
+    }
+    if (userDataDir) {
+        launchOptions.userDataDir = userDataDir;
     }
     const { default: puppeteer } = await import('puppeteer');
     const browser = await puppeteer.launch(launchOptions);
@@ -24,14 +48,16 @@ async function launchOptimizedPage({
         if (userAgent) {
             await page.setUserAgent(userAgent);
         }
-        await page.setRequestInterception(true);
-        page.on('request', (req) => {
-            if (blockedResourceTypes.includes(req.resourceType())) {
-                void req.abort();
-            } else {
-                void req.continue();
-            }
-        });
+        if (!useHeaded && Array.isArray(blockedResourceTypes) && blockedResourceTypes.length > 0) {
+            await page.setRequestInterception(true);
+            page.on('request', (req) => {
+                if (blockedResourceTypes.includes(req.resourceType())) {
+                    void req.abort();
+                } else {
+                    void req.continue();
+                }
+            });
+        }
         return { browser, page };
     } catch (err) {
         await safeCloseBrowser(browser);
@@ -50,4 +76,9 @@ function createCsvWriters(filePath, header) {
     };
 }
 
-module.exports = { launchOptimizedPage, createCsvWriters };
+module.exports = {
+    launchOptimizedPage,
+    createCsvWriters,
+    createHeadedSessionProfile,
+    cleanupSessionProfile
+};

@@ -418,8 +418,8 @@
 
     <header class="compact-hero">
         <div class="compact-hero-top">
-            <a href="index.html" class="compact-logo">
-                <img src="assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
+            <a href="/" class="compact-logo">
+                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
                 <span>cincinnati.soccer</span>
             </a>
             <div class="compact-search-container">
@@ -456,8 +456,8 @@
         <main>
             <nav aria-label="breadcrumb" class="breadcrumb">
                 <ol>
-                    <li><a href="index.html">Home</a></li>
-                    <li><a href="tournaments.html">Tournaments</a></li>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/tournaments">Tournaments</a></li>
                     <li aria-current="page"><%= tournament.name %></li>
                 </ol>
             </nav>
@@ -484,8 +484,8 @@
                         <div class="team-grid">
                             <% div.teams.forEach(function(t) { 
                                 const isLocal = t.IS_LOCAL_CLUB === 'true' || t.IS_LOCAL_CLUB === true;
-                                const teamUrl = `team-${makeFilename(t.TEAM_NAME)}`;
-                                const clubUrl = t.CLUB && t.CLUB !== 'Independent' ? `club-${makeFilename(t.CLUB)}` : null;
+                                const teamUrl = makePagePath(t.TEAM_NAME, 'team-');
+                                const clubUrl = t.CLUB && t.CLUB !== 'Independent' ? makePagePath(t.CLUB, 'club-') : null;
                             %>
                             <div class="team-row">
                                 <% if (isLocal) { %>

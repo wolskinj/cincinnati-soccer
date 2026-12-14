@@ -444,8 +444,8 @@
 
     <header class="compact-hero">
         <div class="compact-hero-top">
-            <a href="index.html" class="compact-logo">
-                <img src="assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
+            <a href="/" class="compact-logo">
+                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
                 <span>cincinnati.soccer</span>
             </a>
             <div class="compact-search-container">
@@ -480,13 +480,13 @@
         <main>
             <nav aria-label="breadcrumb" class="breadcrumb">
                 <ol>
-                    <li><a href="index.html">Home</a></li>
+                    <li><a href="/">Home</a></li>
                     <% if (typeof type !== 'undefined' && type === 'club') { %>
-                        <li><a href="clubs.html">Clubs</a></li>
+                        <li><a href="/clubs">Clubs</a></li>
                     <% } else if (typeof type !== 'undefined' && type === 'league') { %>
-                        <li><a href="leagues.html">Leagues</a></li>
+                        <li><a href="/leagues">Leagues</a></li>
                     <% } else if (typeof type !== 'undefined' && type === 'age') { %>
-                        <li><a href="ages.html">Age Divisions</a></li>
+                        <li><a href="/ages">Age Divisions</a></li>
                     <% } %>
                     <li aria-current="page"><%= title %></li>
                 </ol>
@@ -529,16 +529,23 @@
                     </div>
                     <% } %>
 
-                        <% teams.forEach(function(team) { const divInfo=normalizeDivision(team.DIVISION); const
-                            ageUrl=`${divInfo.gender.toLowerCase()}-${divInfo.age.toLowerCase().replace(/[^a-z0-9]/g, '-'
-                            )}.html`; const leagueUrl=`league-${makeFilename(team.LEAGUE)}`; %>
+                        <% teams.forEach(function(team) {
+                            const divInfo = normalizeDivision(team.DIVISION);
+                            const ageUrl = makeAgePath(divInfo.label);
+                            const leagueUrl = makePagePath(team.LEAGUE, 'league-');
+                        %>
                             <div class="team-card">
-                                <h3 class="team-name"><a href="team-<%= makeFilename(team.TEAM_NAME) %>"><%= team.TEAM_NAME %></a></h3>
+                                <h3 class="team-name"><a href="<%= makePagePath(team.TEAM_NAME, 'team-') %>"><%= team.TEAM_NAME %></a></h3>
                                 <div class="tags-row">
-                                    <a href="<%= ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span>
-                                        <%= divInfo.label %></a>
+                                    <% if (ageUrl) { %>
+                                        <a href="<%= ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span>
+                                            <%= divInfo.label %></a>
+                                    <% } else { %>
+                                        <span class="tag division-tag"><span aria-hidden="true">📅</span>
+                                            <%= divInfo.label %></span>
+                                    <% } %>
                                     <% if (team.CLUB && team.CLUB !=='Independent' ) { %>
-                                        <a href="club-<%= makeFilename(team.CLUB) %>" class="tag club-tag"><span
+                                        <a href="<%= makePagePath(team.CLUB, 'club-') %>" class="tag club-tag"><span
                                                 aria-hidden="true">⚽</span> <%= team.CLUB %></a>
                                         <% } else { %>
                                             <span class="tag"><span aria-hidden="true">⚽</span> <%= team.CLUB %></span>

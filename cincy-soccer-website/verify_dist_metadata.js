@@ -32,8 +32,29 @@ function checkFileMetadata(filePath) {
     // Check Data Discovery Link
     if (!html.includes('<link rel="alternate" type="application/json"')) issues.push('Missing search-index.json discovery link');
 
-    // Check Canonical URL
-    if (!html.includes('<link rel="canonical"')) issues.push('Missing canonical link');
+    // Check Canonical URL & Pretty URL enforcement
+    const canonicalMatch = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i);
+    if (!canonicalMatch) {
+        issues.push('Missing canonical link');
+    } else if (/\.html$/i.test(canonicalMatch[1])) {
+        issues.push(`Canonical URL should use extensionless Pretty URL: ${canonicalMatch[1]}`);
+    }
+
+    const ogUrlMatch = html.match(/<meta\s+property="og:url"\s+content="([^"]+)"/i);
+    if (ogUrlMatch && /\.html$/i.test(ogUrlMatch[1])) {
+        issues.push(`og:url should use extensionless Pretty URL: ${ogUrlMatch[1]}`);
+    }
+
+    // Check internal anchor links do not retain .html suffixes
+    const anchorMatches = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)];
+    for (const match of anchorMatches) {
+        const href = match[1].trim();
+        if (!href || /^(https?:|mailto:|tel:|#)/i.test(href)) continue;
+        if (/\.html(?:$|[?#])/i.test(href)) {
+            issues.push(`Internal anchor href uses legacy .html suffix: ${href}`);
+            break;
+        }
+    }
 
     // Check Google AdSense policy & CSP external asset bans
     if (NO_ADS_PAGES.has(relPath)) {
@@ -96,12 +117,12 @@ function checkFileMetadata(filePath) {
     // Specialized Check for Tournaments
     if (relPath.startsWith('tournament-') && relPath.endsWith('.html')) {
         if (!html.includes('"@type": "SportsEvent"')) issues.push('Tournament page missing SportsEvent Schema.org type');
-        if (!html.includes('hub-tournaments.jpg')) issues.push('Tournament page missing dedicated hub-tournaments.jpg OG image');
+        if (!html.includes('hub-tournaments-og.jpg')) issues.push('Tournament page missing dedicated hub-tournaments-og.jpg OG image');
     }
 
     if (relPath === 'tournaments.html') {
         if (!html.includes('"@type": "ItemList"')) issues.push('Tournaments hub missing ItemList Schema.org type');
-        if (!html.includes('hub-tournaments.jpg')) issues.push('Tournaments hub missing dedicated hub-tournaments.jpg OG image');
+        if (!html.includes('hub-tournaments-og.jpg')) issues.push('Tournaments hub missing dedicated hub-tournaments-og.jpg OG image');
     }
 
     return { relPath, issues };

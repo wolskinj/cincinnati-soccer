@@ -308,8 +308,8 @@
 
     <header class="compact-hero">
         <div class="compact-hero-top">
-            <a href="index.html" class="compact-logo">
-                <img src="assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
+            <a href="/" class="compact-logo">
+                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
                 <span>cincinnati.soccer</span>
             </a>
             <div class="compact-search-container">
@@ -331,7 +331,7 @@
         <div class="directory-container">
             <nav aria-label="breadcrumb" class="breadcrumb" style="margin-bottom: 25px; font-size: 0.9rem;">
                 <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap;">
-                    <li><a href="index.html" style="color: var(--primary); text-decoration: none; font-weight: 500;">Home</a></li>
+                    <li><a href="/" style="color: var(--primary); text-decoration: none; font-weight: 500;">Home</a></li>
                     <li style="display: flex; align-items: center;" aria-current="page"><span style="margin: 0 8px; color: #94a3b8;">›</span>Clubs</li>
                 </ol>
             </nav>
@@ -340,7 +340,7 @@
                 <h3>Club Directory</h3>
                 <div class="link-grid">
                     <% clubsGroups.forEach(function(c) { %>
-                        <a href="club-<%= makeFilename(c) %>" class="dir-link"><%= c %></a>
+                        <a href="<%= makePagePath(c, 'club-') %>" class="dir-link"><%= c %></a>
                     <% }); %>
                 </div>
             </div>

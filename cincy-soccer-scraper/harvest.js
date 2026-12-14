@@ -1,6 +1,7 @@
 const path = require('path');
-const { launchOptimizedPage } = require('./browserHelper');
+const { launchOptimizedPage, createHeadedSessionProfile, cleanupSessionProfile } = require('./browserHelper');
 const {
+    isHeadedMode,
     CaptchaBlockedError,
     assertNotCaptchaBlocked,
     readCsvFile,
@@ -12,7 +13,8 @@ const BATCH_SIZE = 10;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function startHarvester() {
-    console.log("🚜 Harvester Robot (Resource Optimized & Batch Mode) starting...");
+    const headed = isHeadedMode();
+    console.log(`🚜 Harvester Robot (Resource Optimized & Batch Mode${headed ? ', Headed Mode' : ''}) starting...`);
 
     const divisions = await readCsvFile(path.join(__dirname, '../data/scraped_divisions.csv'));
     console.log(`🗺️ Loaded map with ${divisions.length} divisions.`);
@@ -32,6 +34,8 @@ async function startHarvester() {
     );
     let failedDivisions = 0;
 
+    const headedProfileDir = createHeadedSessionProfile(headed);
+
     try {
         await session.init([]);
 
@@ -40,7 +44,8 @@ async function startHarvester() {
             console.log(`\n📦 Processing Batch ${Math.floor(i / BATCH_SIZE) + 1} (Items ${i + 1} to ${i + batch.length})...`);
             
             const { browser, page } = await launchOptimizedPage({
-                blockedResourceTypes: ['image', 'stylesheet', 'font', 'media']
+                blockedResourceTypes: ['image', 'stylesheet', 'font', 'media'],
+                userDataDir: headedProfileDir
             });
             
             const batchResults = [];
@@ -56,7 +61,7 @@ async function startHarvester() {
                         attempt++;
                         try {
                             await page.goto(division.LINK_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-                            await assertNotCaptchaBlocked(page, `${division.LEAGUE} ${division.DIVISION_NAME}`);
+                            await assertNotCaptchaBlocked(page, `${division.LEAGUE} ${division.DIVISION_NAME}`, { headed });
 
                             const teamsOnPage = await page.evaluate((currentDiv, currentLeague) => {
                                 const uniqueTeams = new Map();
@@ -118,6 +123,8 @@ async function startHarvester() {
     } catch (err) {
         session.abort();
         throw err;
+    } finally {
+        cleanupSessionProfile(headedProfileDir);
     }
 }
 

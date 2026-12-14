@@ -308,8 +308,8 @@
 
     <header class="compact-hero">
         <div class="compact-hero-top">
-            <a href="index.html" class="compact-logo">
-                <img src="assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
+            <a href="/" class="compact-logo">
+                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
                 <span>cincinnati.soccer</span>
             </a>
             <div class="compact-search-container">
@@ -329,7 +329,7 @@
         <div class="directory-container">
             <nav aria-label="breadcrumb" class="breadcrumb" style="margin-bottom: 25px; font-size: 0.9rem;">
                 <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap;">
-                    <li><a href="index.html" style="color: var(--primary); text-decoration: none; font-weight: 500;">Home</a></li>
+                    <li><a href="/" style="color: var(--primary); text-decoration: none; font-weight: 500;">Home</a></li>
                     <li style="display: flex; align-items: center;" aria-current="page"><span style="margin: 0 8px; color: #94a3b8;">›</span>Age Divisions</li>
                 </ol>
             </nav>
@@ -339,10 +339,8 @@
                 <h4 style="color: var(--text-light); margin-top: 0;">Boys</h4>
                 <div class="link-grid" style="margin-bottom: 30px;">
                     <% boysGroups.forEach(function(g) { 
-                        const parts=g.split(' ');
-                        const p0 = parts[0].toLowerCase();
-                        const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
-                        const url=`${p0}-${p1}.html`; 
+                        const url = makeAgePath(g);
+                        if (!url) return;
                     %>
                         <a href="<%= url %>" class="dir-link"><%= g %></a>
                     <% }); %>
@@ -351,10 +349,8 @@
                 <h4 style="color: var(--text-light); margin-top: 0;">Girls</h4>
                 <div class="link-grid">
                     <% girlsGroups.forEach(function(g) { 
-                        const parts=g.split(' ');
-                        const p0 = parts[0].toLowerCase();
-                        const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
-                        const url=`${p0}-${p1}.html`; 
+                        const url = makeAgePath(g);
+                        if (!url) return;
                     %>
                         <a href="<%= url %>" class="dir-link"><%= g %></a>
                     <% }); %>

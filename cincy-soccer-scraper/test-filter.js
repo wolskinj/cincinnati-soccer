@@ -40,4 +40,11 @@ const test6 = parseTournamentArgs(['--list']);
 assert.strictEqual(test6.isList, true);
 console.log("  ✅ Test 6 Passed: '--list' detected correctly.");
 
-console.log("\n🎉 All 6 tournamentFilter tests passed successfully!");
+// Test 7: '--headed' flag is ignored as a tournament filter target
+const test7 = parseTournamentArgs(['--headed']);
+assert.strictEqual(test7.isList, false);
+assert.strictEqual(test7.rawTargets.length, 0);
+assert.strictEqual(test7.matchedTournaments.length, 4);
+console.log("  ✅ Test 7 Passed: '--headed' flag ignored by tournament filter.");
+
+console.log("\n🎉 All 7 tournamentFilter tests passed successfully!");

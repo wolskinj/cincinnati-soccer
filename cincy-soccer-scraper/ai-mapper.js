@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { buildCanonicalLookup } = require('./clubNormalizer');
-const { readCsvFile, writeFileAtomic } = require('./pipelineSafety');
+const { readCsvFile, readJsonFileIfExists, writeFileAtomic } = require('./pipelineSafety');
 
 const INPUT_CSV = path.join(__dirname, '../data/all_teams.csv');
 const MAPPINGS_FILE = path.join(__dirname, '../data/ai_team_mappings.json');
@@ -23,29 +23,17 @@ async function run() {
         return;
     }
 
-    const { GoogleGenAI } = await import('@google/genai');
+    const { GoogleGenAI, Type } = await import('@google/genai');
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     // 1. Load existing mapped data
-    let existingMappings = {};
-    if (fs.existsSync(MAPPINGS_FILE)) {
-        try {
-            existingMappings = JSON.parse(fs.readFileSync(MAPPINGS_FILE, 'utf-8'));
-            console.log(`Loaded ${Object.keys(existingMappings).length} existing mappings.`);
-        } catch (e) {
-            console.warn("Could not parse existing mappings, starting fresh.");
-        }
+    const existingMappings = readJsonFileIfExists(MAPPINGS_FILE) || {};
+    if (Object.keys(existingMappings).length > 0) {
+        console.log(`Loaded ${Object.keys(existingMappings).length} existing mappings.`);
     }
 
     // 2. Load club contexts
-    let clubContext = {};
-    if (fs.existsSync(CLUB_MAPPINGS_FILE)) {
-        try {
-            clubContext = JSON.parse(fs.readFileSync(CLUB_MAPPINGS_FILE, 'utf-8'));
-        } catch (e) {
-            console.warn("Could not parse club_mappings.json");
-        }
-    }
+    const clubContext = readJsonFileIfExists(CLUB_MAPPINGS_FILE) || {};
 
     // 3. Collect all discovered clubs across existing mappings and context
     const discoveredClubs = new Set(Object.keys(clubContext));
@@ -138,16 +126,32 @@ ${JSON.stringify(batch)}
             try {
                 const response = await ai.models.generateContent({
                     model: 'gemini-2.5-flash',
-                    contents: prompt
+                    contents: prompt,
+                    config: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: Type.ARRAY,
+                            items: {
+                                type: Type.OBJECT,
+                                properties: {
+                                    originalName: { type: Type.STRING },
+                                    cleanName: { type: Type.STRING },
+                                    clubName: { type: Type.STRING }
+                                },
+                                required: ['originalName', 'cleanName', 'clubName']
+                            }
+                        }
+                    }
                 });
-                let responseText = response.text || '';
-                
-                responseText = responseText.replace(/```json/gi, '').replace(/```/g, '').trim();
-                
+                const responseText = (response.text || '').trim();
                 const mappedBatch = JSON.parse(responseText);
+                if (!Array.isArray(mappedBatch)) {
+                    throw new Error('Expected JSON array from Gemini structured output');
+                }
 
+                const batchInputSet = new Set(batch);
                 for (const item of mappedBatch) {
-                    if (item.originalName && item.cleanName && item.clubName) {
+                    if (item && batchInputSet.has(item.originalName) && item.cleanName && item.clubName) {
                         const canonicalClub = canonicalEngine.getCanonical(item.clubName);
                         existingMappings[item.originalName] = {
                             cleanName: item.cleanName,
