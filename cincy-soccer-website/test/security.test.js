@@ -4,6 +4,7 @@ const path = require('node:path');
 const ejs = require('ejs');
 
 const { sanitizeExternalUrl, safeJsonLd, isSafeSearchUrl, decodeBasicEntities } = require('../securityHelpers');
+const { makeSlug, makePagePath, makeAgePath } = require('../urlHelpers');
 
 test('sanitizeExternalUrl accepts http/https and rejects dangerous schemes', () => {
     assert.equal(sanitizeExternalUrl(' https://example.com/path?a=1 '), 'https://example.com/path?a=1');
@@ -52,13 +53,14 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     const renderedHead = await ejs.renderFile(headPath, {
         title: 'Evil </script><script>alert(1)</script>',
         description: 'Desc " onclick="alert(1)" <script>bad()</script>',
-        canonicalUrl: 'https://cincinnati.soccer/team-test.html',
+        canonicalUrl: 'https://cincinnati.soccer/team-test',
         type: 'team',
         teamName: 'FC "</script><script>alert(1)</script>',
         teamRows: [{ CLUB: 'Club "XSS"', DIVISION: 'Boys U11', LEAGUE: 'CPL' }],
         domain: 'https://cincinnati.soccer',
         isoDate: '2026-12-14T00:00:00.000Z',
         currentSeason: 'Spring 2027',
+        makePagePath,
         safeJsonLd,
         sanitizeExternalUrl
     });
@@ -70,7 +72,7 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     const renderedSportsEventHead = await ejs.renderFile(headPath, {
         title: 'Tournament Test',
         description: 'Tournament desc',
-        canonicalUrl: 'https://cincinnati.soccer/tournament-test.html',
+        canonicalUrl: 'https://cincinnati.soccer/tournament-test',
         type: 'tournament',
         tournament: {
             name: 'Spring Cup',
@@ -82,17 +84,19 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         domain: 'https://cincinnati.soccer',
         isoDate: '2026-12-14T00:00:00.000Z',
         currentSeason: 'Spring 2027',
+        makePagePath,
         safeJsonLd,
         sanitizeExternalUrl
     });
     assert.doesNotMatch(renderedSportsEventHead, /javascript:alert/i);
+    assert.doesNotMatch(renderedSportsEventHead, /tournaments\.html/);
 
     const tplPath = path.join(__dirname, '../template.ejs');
     const renderedTpl = await ejs.renderFile(tplPath, {
         title: "Lord's Gym",
         type: 'club',
         description: 'Club desc',
-        canonicalUrl: 'https://cincinnati.soccer/club-lord-s-gym.html',
+        canonicalUrl: 'https://cincinnati.soccer/club-lord-s-gym',
         domain: 'https://cincinnati.soccer',
         lastUpdated: 'December 14, 2026',
         isoDate: '2026-12-14T00:00:00.000Z',
@@ -110,7 +114,10 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         clubAbout: 'About <img src=x onerror=alert(1)>',
         clubWebsite: 'javascript:alert(2)',
         divisionAbout: null,
-        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U11', label: 'Boys U11' }),
         sanitizeExternalUrl,
         safeJsonLd
@@ -122,6 +129,9 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     assert.match(renderedTpl, /&lt;b&gt;XSS&lt;\/b&gt;/);
     assert.doesNotMatch(renderedTpl, /&amp;#39;/);
     assert.match(renderedTpl, /Lord&#39;s Gym/);
+    assert.match(renderedTpl, /href="\/team-team-b-xss-b"/);
+    assert.match(renderedTpl, /href="\/club-lord-s-gym"/);
+    assert.match(renderedTpl, /href="\/boys-u11"/);
 
     const teamTplPath = path.join(__dirname, '../team_template.ejs');
     const renderedTeamTpl = await ejs.renderFile(teamTplPath, {
@@ -129,7 +139,7 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         teamName: "Lord's Gym BU10",
         type: 'team',
         description: 'Team desc',
-        canonicalUrl: 'https://cincinnati.soccer/team-test.html',
+        canonicalUrl: 'https://cincinnati.soccer/team-test',
         domain: 'https://cincinnati.soccer',
         lastUpdated: 'December 14, 2026',
         isoDate: '2026-12-14T00:00:00.000Z',
@@ -148,7 +158,10 @@ test('EJS head, template, team_template, and tournament_template escape adversar
             dates: 'May 1-3',
             scheduleLink: 'data:text/html,xss'
         }],
-        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
         leaguesConfig: [{ id: 'CPL', name: 'Cardinal Premier League' }],
         sanitizeExternalUrl,
@@ -157,12 +170,14 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     assert.doesNotMatch(renderedTeamTpl, /javascript:alert/i);
     assert.doesNotMatch(renderedTeamTpl, /data:text\/html/i);
     assert.match(renderedTeamTpl, /Spring &lt;Cup&gt;/);
+    assert.match(renderedTeamTpl, /href="\/club-lord-s-gym"/);
+    assert.match(renderedTeamTpl, /href="\/boys-u10"/);
 
     const tournTplPath = path.join(__dirname, '../tournament_template.ejs');
     const renderedTournTpl = await ejs.renderFile(tournTplPath, {
         title: 'Spring Cup',
         description: 'Tourn desc',
-        canonicalUrl: 'https://cincinnati.soccer/tournament-spring.html',
+        canonicalUrl: 'https://cincinnati.soccer/tournament-spring',
         type: 'tournament',
         domain: 'https://cincinnati.soccer',
         lastUpdated: 'December 14, 2026',
@@ -180,9 +195,12 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         },
         divisionsList: [{
             name: 'BU10 "Gold"',
-            teams: [{ TEAM_NAME: 'Team "X"', CLUB: 'Club "Y"', IS_LOCAL_CLUB: 'false' }]
+            teams: [{ TEAM_NAME: 'Team "X"', CLUB: 'Club "Y"', IS_LOCAL_CLUB: 'true' }]
         }],
-        makeFilename: (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '-') + '.html',
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
         sanitizeExternalUrl,
         safeJsonLd
@@ -190,4 +208,6 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     assert.doesNotMatch(renderedTournTpl, /javascript:alert/i);
     assert.doesNotMatch(renderedTournTpl, /vbscript:msgbox/i);
     assert.doesNotMatch(renderedTournTpl, /<script>x\(\)<\/script>/i);
+    assert.match(renderedTournTpl, /href="\/team-team-x"/);
+    assert.match(renderedTournTpl, /href="\/club-club-y"/);
 });

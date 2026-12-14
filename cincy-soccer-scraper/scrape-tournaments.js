@@ -2,7 +2,9 @@ const fs = require('fs');
 const path = require('path');
 
 const { parseTournamentArgs, printTournamentList } = require('./tournamentFilter.js');
+const { launchOptimizedPage } = require('./browserHelper');
 const {
+    isHeadedMode,
     CaptchaBlockedError,
     assertNotCaptchaBlocked,
     readCsvFile,
@@ -15,6 +17,7 @@ const exposureAdapter = require('./adapters/exposure.js');
 const tourneycentralAdapter = require('./adapters/tourneycentral.js');
 
 async function startTournamentScout() {
+    const headed = isHeadedMode();
     const { isList, rawTargets, matchedTournaments, allTournaments } = parseTournamentArgs();
 
     if (isList) {
@@ -58,31 +61,15 @@ async function startTournamentScout() {
         console.log(`📂 Preserving ${retainedDivisions.length} existing divisions for untouched tournaments.`);
     }
 
-    const { default: puppeteer } = await import('puppeteer');
-    const browser = await puppeteer.launch({
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-        headless: true
+    const { browser, page } = await launchOptimizedPage({
+        blockedResourceTypes: ['image', 'font', 'media'],
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
     });
     const newlyScrapedList = [];
     let crawlableTargets = 0;
     let failedTournaments = 0;
 
     try {
-        const page = await browser.newPage();
-
-        // Set desktop user-agent
-        await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-
-        // Resource Optimization: Block unneeded media/fonts/stylesheets
-        await page.setRequestInterception(true);
-        page.on('request', (req) => {
-            const resourceType = req.resourceType();
-            if (['image', 'font', 'media'].includes(resourceType)) {
-                void req.abort();
-            } else {
-                void req.continue();
-            }
-        });
 
         for (const tournament of matchedTournaments) {
             if (!tournament.url || tournament.url.includes('REPLACE') || tournament.url === 'TBD') {
@@ -100,13 +87,13 @@ async function startTournamentScout() {
                 attempts++;
                 try {
                     await page.goto(tournament.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-                    await assertNotCaptchaBlocked(page, tournament.name);
+                    await assertNotCaptchaBlocked(page, tournament.name, { headed });
 
                     let divisions = [];
                     if (tournament.platform === 'GotSport') {
                         divisions = await gotsportAdapter.discoverDivisions(page, tournament);
                     } else if (tournament.platform === 'Exposure') {
-                        divisions = await exposureAdapter.discoverDivisions(page, tournament);
+                        divisions = await exposureAdapter.discoverDivisions(page, tournament, { headed });
                     } else if (tournament.platform === 'TourneyCentral') {
                         divisions = await tourneycentralAdapter.discoverDivisions(page, tournament);
                     } else {

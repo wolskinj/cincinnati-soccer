@@ -1,31 +1,26 @@
 const path = require('path');
-const { CaptchaBlockedError, assertNotCaptchaBlocked, safeCloseBrowser, writeCsvAtomic } = require('./pipelineSafety');
+const {
+    isHeadedMode,
+    CaptchaBlockedError,
+    assertNotCaptchaBlocked,
+    safeCloseBrowser,
+    writeCsvAtomic
+} = require('./pipelineSafety');
+const { launchOptimizedPage } = require('./browserHelper');
 
 const LEAGUES = require(path.join(__dirname, '../data/leagues.js'));
 
 async function startRobot() {
-    console.log("🤖 Scout Robot (Multi-League Edition & Resource Optimized) starting...");
-    
-    const { default: puppeteer } = await import('puppeteer');
-    const browser = await puppeteer.launch({
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+    const headed = isHeadedMode();
+    console.log(`🤖 Scout Robot (Multi-League Edition & Resource Optimized${headed ? ', Headed Mode' : ''}) starting...`);
+
+    const { browser, page } = await launchOptimizedPage({
+        blockedResourceTypes: ['image', 'stylesheet', 'font', 'media']
     });
     const masterList = [];
     let failedLeagues = 0;
 
     try {
-        const page = await browser.newPage();
-
-        // RESOURCE OPTIMIZATION: Block unneeded assets (images, stylesheets, fonts)
-        await page.setRequestInterception(true);
-        page.on('request', (req) => {
-            const resourceType = req.resourceType();
-            if (['image', 'stylesheet', 'font', 'media'].includes(resourceType)) {
-                void req.abort();
-            } else {
-                void req.continue();
-            }
-        });
 
         for (const league of LEAGUES) {
             if (!league.url || league.url.includes('REPLACE')) {
@@ -42,7 +37,7 @@ async function startRobot() {
                 attempts++;
                 try {
                     await page.goto(league.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-                    await assertNotCaptchaBlocked(page, league.name);
+                    await assertNotCaptchaBlocked(page, league.name, { headed });
 
                     const leagueDivisions = await page.evaluate((leagueId) => {
                         const results = [];

@@ -11,6 +11,8 @@ function parseTournamentArgs(argv = process.argv.slice(2)) {
 
         if (arg === '--list' || arg === '-l') {
             isList = true;
+        } else if (arg === '--headed') {
+            continue;
         } else if (arg.startsWith('--tournament=') || arg.startsWith('--tournaments=') || arg.startsWith('-t=')) {
             const val = arg.split('=')[1];
             if (val) rawTargets.push(...val.split(','));

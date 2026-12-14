@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test test/*.test.js && node test-filter.js",
-    "scrape": "node scrape.js && node harvest.js && node ai-mapper.js && node clean.js",
+    "scrape": "node run-scrape.js",
+    "scrape:headed": "node run-scrape.js --headed",
     "scrape:tournaments": "node run-tournaments.js",
     "map-teams": "node ai-mapper.js && node clean.js",
     "generate-clubs": "node generate-clubs.js"

@@ -77,10 +77,10 @@ function validateSitemap() {
     // 3. Verify Key Pages are included in sitemap.xml
     const mandatoryPages = [
         'https://cincinnati.soccer/',
-        'https://cincinnati.soccer/clubs.html',
-        'https://cincinnati.soccer/ages.html',
-        'https://cincinnati.soccer/leagues.html',
-        'https://cincinnati.soccer/tournaments.html'
+        'https://cincinnati.soccer/clubs',
+        'https://cincinnati.soccer/ages',
+        'https://cincinnati.soccer/leagues',
+        'https://cincinnati.soccer/tournaments'
     ];
 
     mandatoryPages.forEach(page => {
@@ -89,15 +89,20 @@ function validateSitemap() {
         }
     });
 
-    // 4. Verify 100% of URLs in sitemap exist as real HTML files in dist/
-    let brokenLinksCount = 0;
+    // 4. Enforce extensionless Pretty URLs and verify 100% map to real HTML files in dist/
     sitemapUrls.forEach(url => {
+        if (url.endsWith('.html')) {
+            errors.push(`Sitemap URL should use extensionless Pretty URL format, found ".html": "${url}"`);
+        }
         let relPath = url.replace('https://cincinnati.soccer/', '');
-        if (relPath === '' || relPath === '/') relPath = 'index.html';
+        if (relPath === '' || relPath === '/') {
+            relPath = 'index.html';
+        } else if (!relPath.endsWith('.html')) {
+            relPath = `${relPath}.html`;
+        }
         const targetFile = path.join(DIST_DIR, relPath);
         if (!fs.existsSync(targetFile)) {
-            brokenLinksCount++;
-            errors.push(`Sitemap contains 404 URL that does not exist in dist/: "${url}"`);
+            errors.push(`Sitemap contains 404 URL that does not exist in dist/: "${url}" -> ${relPath}`);
         }
     });
 

@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { buildCanonicalLookup } = require('./clubNormalizer');
-const { readCsvFile, writeFileAtomic } = require('./pipelineSafety');
+const { readCsvFile, readJsonFileIfExists, writeFileAtomic } = require('./pipelineSafety');
 
 const CLUB_MAPPINGS_FILE = path.join(__dirname, 'club_mappings.json');
 const CLEAN_TEAMS_FILE = path.join(__dirname, '../data/clean_teams.csv');
@@ -19,14 +19,7 @@ async function run() {
         process.exit(1);
     }
 
-    let clubContext = {};
-    if (fs.existsSync(CLUB_MAPPINGS_FILE)) {
-        try {
-            clubContext = JSON.parse(fs.readFileSync(CLUB_MAPPINGS_FILE, 'utf-8'));
-        } catch (e) {
-            console.warn("Could not parse club_mappings.json");
-        }
-    }
+    const clubContext = readJsonFileIfExists(CLUB_MAPPINGS_FILE) || {};
 
     const rawClubs = new Set();
     Object.keys(clubContext).forEach(c => rawClubs.add(c));
@@ -52,24 +45,20 @@ async function run() {
 
     // Load existing clubs.json to preserve user-confirmed overrides
     const existingClubsMap = {};
-    if (fs.existsSync(OUTPUT_JSON)) {
-        try {
-            const existingArr = JSON.parse(fs.readFileSync(OUTPUT_JSON, 'utf-8'));
-            existingArr.forEach(c => {
-                if (c && c.name) {
-                    const canonicalName = canonicalEngine.getCanonical(c.name);
-                    existingClubsMap[canonicalName.toLowerCase()] = {
-                        ...c,
-                        name: canonicalName
-                    };
-                }
-            });
-        } catch (e) {
-            console.warn("⚠️ Could not parse existing data/clubs.json for override preservation.");
-        }
+    const existingArr = readJsonFileIfExists(OUTPUT_JSON);
+    if (Array.isArray(existingArr)) {
+        existingArr.forEach(c => {
+            if (c && c.name) {
+                const canonicalName = canonicalEngine.getCanonical(c.name);
+                existingClubsMap[canonicalName.toLowerCase()] = {
+                    ...c,
+                    name: canonicalName
+                };
+            }
+        });
     }
 
-    const { GoogleGenAI } = await import('@google/genai');
+    const { GoogleGenAI, Type } = await import('@google/genai');
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const clubsList = Array.from(clubsSet).sort((a, b) => a.localeCompare(b));
@@ -114,16 +103,33 @@ ${JSON.stringify(batchClubs)}
             try {
                 const response = await ai.models.generateContent({
                     model: 'gemini-2.5-flash',
-                    contents: prompt
+                    contents: prompt,
+                    config: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: Type.ARRAY,
+                            items: {
+                                type: Type.OBJECT,
+                                properties: {
+                                    name: { type: Type.STRING },
+                                    website: { type: Type.STRING, nullable: true },
+                                    confirmed: { type: Type.BOOLEAN },
+                                    about: { type: Type.STRING }
+                                },
+                                required: ['name', 'website', 'confirmed', 'about']
+                            }
+                        }
+                    }
                 });
-                let responseText = response.text || '';
-                
-                responseText = responseText.replace(/```json/gi, '').replace(/```/g, '').trim();
-                
+                const responseText = (response.text || '').trim();
                 const batchResults = JSON.parse(responseText);
+                if (!Array.isArray(batchResults)) {
+                    throw new Error('Expected JSON array from Gemini structured output');
+                }
 
                 // Merge with existing user overrides
                 batchResults.forEach(item => {
+                    if (!item || !item.name) return;
                     const canonicalName = canonicalEngine.getCanonical(item.name);
                     item.name = canonicalName;
                     const lowerName = canonicalName.toLowerCase();
@@ -136,19 +142,19 @@ ${JSON.stringify(batchClubs)}
                     }
                 });
 
-                allDescriptions.push(...batchResults);
+                allDescriptions.push(...batchResults.filter(item => item && item.name));
                 success = true;
 
             } catch (error) {
                 retries++;
-                console.warn(`⚠️ Rate limit or network error on batch ${batchNum} (Attempt ${retries}/5): ${error.message}`);
-                console.log(`Pausing for 10 seconds before retrying...`);
-                await sleep(10000);
+                if (retries < 5) {
+                    console.warn(`⚠️ Rate limit or network error on batch ${batchNum} (Attempt ${retries}/5): ${error.message}`);
+                    console.log(`Pausing for 10 seconds before retrying...`);
+                    await sleep(10000);
+                } else {
+                    throw new Error(`Club description generation failed on batch ${batchNum}: ${error.message}`);
+                }
             }
-        }
-
-        if (!success) {
-            console.error(`❌ Failed batch ${batchNum} after 5 retries. Moving to next batch.`);
         }
 
         // Small pause between batches to prevent rate limits

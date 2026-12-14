@@ -2,7 +2,7 @@
  * Exposure Events Platform Adapter for Tournaments
  */
 
-const { assertNotCaptchaBlocked } = require('../pipelineSafety');
+const { assertNotCaptchaBlocked, isHeadedMode } = require('../pipelineSafety');
 
 function cleanDivisionName(raw) {
     if (!raw) return '';
@@ -21,7 +21,8 @@ function isDivisionHeading(text) {
     return /\b(GIRLS|BOYS|U\d+|B\d+|G\d+|COED|VARSITY|HIGH SCHOOL)\b/i.test(t) || /\(\s*\d+\s*\/\s*\d+\s*teams\s*\)/i.test(t);
 }
 
-async function discoverDivisions(page, tournament) {
+async function discoverDivisions(page, tournament, options = {}) {
+    const headed = options.headed ?? isHeadedMode();
     let baseUrl = tournament.url;
     while (baseUrl.endsWith('/')) {
         baseUrl = baseUrl.slice(0, -1);
@@ -35,7 +36,7 @@ async function discoverDivisions(page, tournament) {
         console.log(`      ⚠️ Warning: Initial goto failed (${e.message}), retrying...`);
         await page.goto(teamsUrl, { waitUntil: 'load', timeout: 45000 });
     }
-    await assertNotCaptchaBlocked(page, `${tournament.name} (/teams)`);
+    await assertNotCaptchaBlocked(page, `${tournament.name} (/teams)`, { headed });
 
     const divisions = await page.evaluate((tournamentId, currentUrl) => {
         const results = [];

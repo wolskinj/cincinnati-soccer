@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const { launchOptimizedPage } = require('./browserHelper');
+const { launchOptimizedPage, createHeadedSessionProfile, cleanupSessionProfile } = require('./browserHelper');
 const {
+    isHeadedMode,
     CaptchaBlockedError,
     assertNotCaptchaBlocked,
     readCsvFile,
@@ -19,6 +20,7 @@ const BATCH_SIZE = 10;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function startTournamentHarvester() {
+    const headed = isHeadedMode();
     const { isList, rawTargets, matchedTournaments } = parseTournamentArgs();
 
     if (isList) return;
@@ -88,6 +90,8 @@ async function startTournamentHarvester() {
     let totalHarvestedThisRun = 0;
     let failedDivisions = 0;
 
+    const headedProfileDir = createHeadedSessionProfile(headed);
+
     try {
         await session.init(retainedTeams);
 
@@ -98,7 +102,7 @@ async function startTournamentHarvester() {
             const { browser, page } = await launchOptimizedPage({
                 blockedResourceTypes: ['image', 'font', 'media'],
                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                headless: 'new'
+                userDataDir: headedProfileDir
             });
             
             const batchResults = [];
@@ -119,7 +123,7 @@ async function startTournamentHarvester() {
                         attempt++;
                         try {
                             await page.goto(linkUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
-                            await assertNotCaptchaBlocked(page, `[${tourneyId}] ${divName}`);
+                            await assertNotCaptchaBlocked(page, `[${tourneyId}] ${divName}`, { headed });
 
                             let teamsOnPage = [];
                             if (platform === 'GotSport') {
@@ -178,6 +182,8 @@ async function startTournamentHarvester() {
     } catch (err) {
         session.abort();
         throw err;
+    } finally {
+        cleanupSessionProfile(headedProfileDir);
     }
 }
 

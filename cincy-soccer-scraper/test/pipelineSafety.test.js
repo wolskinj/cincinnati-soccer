@@ -5,10 +5,12 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+    isHeadedMode,
     CaptchaBlockedError,
     isCaptchaUrlOrContent,
     assertNotCaptchaBlocked,
     readCsvFile,
+    readJsonFileIfExists,
     writeFileAtomic,
     writeCsvAtomic,
     createStagedCsvSession
@@ -194,6 +196,65 @@ test('cleanTeams end-to-end executes cleanly with isolated temp fixtures and ded
         assert.equal(rows.length, 2);
         assert.equal(rows[0].CLUB, 'Kings Hammer');
         assert.equal(rows[1].CLUB, 'Cincy SC');
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test('isHeadedMode detects --headed flag and HEADLESS=false / HEADED=true env', () => {
+    assert.equal(isHeadedMode(['--headed'], {}), true);
+    assert.equal(isHeadedMode([], { HEADLESS: 'false' }), true);
+    assert.equal(isHeadedMode([], { HEADLESS: '0' }), true);
+    assert.equal(isHeadedMode([], { HEADED: 'true' }), true);
+    assert.equal(isHeadedMode([], { HEADLESS: 'true' }), false);
+    assert.equal(isHeadedMode([], {}), false);
+});
+
+test('assertNotCaptchaBlocked pauses for manual resolution in headed mode and rechecks state', async () => {
+    let resolved = false;
+    let promptCalled = 0;
+    const resolvingPage = {
+        url: () => (resolved ? 'https://system.gotsport.com/org_event/events/55642' : 'https://system.gotsport.com/org_event/events/55642/verify_captchas/new'),
+        evaluate: async () => ({ title: 'CPL Fall 2026', bodySnippet: 'Boys U11 Gold' })
+    };
+
+    await assert.doesNotReject(() =>
+        assertNotCaptchaBlocked(resolvingPage, 'CPL', {
+            headed: true,
+            promptFn: async () => {
+                promptCalled++;
+                resolved = true;
+            }
+        })
+    );
+    assert.equal(promptCalled, 1);
+
+    const stillBlockedPage = {
+        url: () => 'https://system.gotsport.com/org_event/events/55642/verify_captchas/new',
+        evaluate: async () => ({ title: 'Verify', bodySnippet: 'Complete the captcha' })
+    };
+    await assert.rejects(
+        () =>
+            assertNotCaptchaBlocked(stillBlockedPage, 'CPL', {
+                headed: true,
+                promptFn: async () => {}
+            }),
+        (err) => err instanceof CaptchaBlockedError && err.code === 'CAPTCHA_BLOCKED'
+    );
+});
+
+test('readJsonFileIfExists returns null when missing, parses valid JSON, and throws on corrupt JSON', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cincy-json-'));
+    try {
+        assert.equal(readJsonFileIfExists(path.join(tmpDir, 'missing.json')), null);
+
+        const validFile = path.join(tmpDir, 'valid.json');
+        fs.writeFileSync(validFile, '{"ok":true}', 'utf8');
+        assert.deepEqual(readJsonFileIfExists(validFile), { ok: true });
+
+        const corruptFile = path.join(tmpDir, 'corrupt.json');
+        fs.writeFileSync(corruptFile, '{not valid json', 'utf8');
+        assert.throws(() => readJsonFileIfExists(corruptFile), /Failed to parse JSON/);
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }

@@ -1,16 +1,43 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const readline = require('readline');
 const csv = require('csv-parser');
 const createCsvWriter = require('csv-writer').createObjectCsvWriter;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function isHeadedMode(argv = process.argv.slice(2), env = process.env) {
+    if (Array.isArray(argv) && argv.includes('--headed')) {
+        return true;
+    }
+    if (env && env.HEADLESS !== undefined && /^(false|0|no)$/i.test(String(env.HEADLESS).trim())) {
+        return true;
+    }
+    if (env && env.HEADED !== undefined && /^(true|1|yes)$/i.test(String(env.HEADED).trim())) {
+        return true;
+    }
+    return false;
+}
+
+function promptForEnter(promptText) {
+    return new Promise((resolve) => {
+        const rl = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout
+        });
+        rl.question(promptText, () => {
+            rl.close();
+            resolve();
+        });
+    });
+}
+
 class CaptchaBlockedError extends Error {
     constructor(contextLabel, url) {
         super(
             `CAPTCHA gate detected while scraping "${contextLabel}" (${url}). ` +
-            `Aborting without modifying existing data files. Manual browser verification or an official data export is required.`
+            `Aborting without modifying existing data files. If running interactively, rerun with --headed or HEADLESS=false to verify manually in Chrome.`
         );
         this.name = 'CaptchaBlockedError';
         this.code = 'CAPTCHA_BLOCKED';
@@ -28,17 +55,39 @@ function isCaptchaUrlOrContent(url, title = '', bodySnippet = '') {
     return /\b(verify_captchas|complete the captcha|verify you are human|are you a robot)\b/i.test(text);
 }
 
-async function assertNotCaptchaBlocked(page, contextLabel = 'target') {
+async function detectCaptchaState(page) {
     const currentUrl = page.url();
     if (isCaptchaUrlOrContent(currentUrl)) {
-        throw new CaptchaBlockedError(contextLabel, currentUrl);
+        return { blocked: true, url: currentUrl };
     }
     const snapshot = await page.evaluate(() => ({
         title: document.title || '',
         bodySnippet: document.body && document.body.innerText ? document.body.innerText.slice(0, 500) : ''
     }));
-    if (isCaptchaUrlOrContent(currentUrl, snapshot.title, snapshot.bodySnippet)) {
-        throw new CaptchaBlockedError(contextLabel, currentUrl);
+    return {
+        blocked: isCaptchaUrlOrContent(currentUrl, snapshot.title, snapshot.bodySnippet),
+        url: currentUrl
+    };
+}
+
+async function waitForManualCaptchaResolution(page, contextLabel, promptFn = promptForEnter) {
+    console.warn(`\n🛑 CAPTCHA detected while scraping "${contextLabel}" (${page.url()}).`);
+    console.warn('   Complete the manual verification in the open Chrome browser window.');
+    await promptFn('   Press [Enter] in this terminal once verification has completed and the target page has loaded... ');
+}
+
+async function assertNotCaptchaBlocked(page, contextLabel = 'target', options = {}) {
+    const initial = await detectCaptchaState(page);
+    if (!initial.blocked) {
+        return;
+    }
+    if (!options.headed) {
+        throw new CaptchaBlockedError(contextLabel, initial.url);
+    }
+    await waitForManualCaptchaResolution(page, contextLabel, options.promptFn);
+    const recheck = await detectCaptchaState(page);
+    if (recheck.blocked) {
+        throw new CaptchaBlockedError(contextLabel, recheck.url);
     }
 }
 
@@ -53,6 +102,17 @@ function readCsvFile(filePath) {
         parser.on('end', () => resolve(rows));
         stream.pipe(parser);
     });
+}
+
+function readJsonFileIfExists(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return null;
+    }
+    try {
+        return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    } catch (e) {
+        throw new Error(`Failed to parse JSON at ${filePath}: ${e.message}`);
+    }
 }
 
 function sanitizeTeamName(rawName) {
@@ -223,10 +283,14 @@ function createStagedCsvSession(targetPath, header) {
 }
 
 module.exports = {
+    isHeadedMode,
+    promptForEnter,
+    waitForManualCaptchaResolution,
     CaptchaBlockedError,
     isCaptchaUrlOrContent,
     assertNotCaptchaBlocked,
     readCsvFile,
+    readJsonFileIfExists,
     sanitizeTeamName,
     buildSortedAliasMatchers,
     safeCloseBrowser,

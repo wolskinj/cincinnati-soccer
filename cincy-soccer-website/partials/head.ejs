@@ -28,7 +28,7 @@ if (!metaDesc) {
 
 let currentUrl = typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : (domain + '/');
 let defaultOgImage = (typeof type !== 'undefined' && (type === 'tournament' || type === 'tournaments')) 
-    ? (domain + '/assets/hub-tournaments.jpg') 
+    ? (domain + '/assets/hub-tournaments-og.jpg') 
     : (domain + '/assets/social-share-og.jpg');
 let shareImage = typeof ogImage !== 'undefined' && ogImage ? ogImage : defaultOgImage;
 let shareImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? ogImageAlt : (metaTitle + " - Cincinnati Youth Soccer");
@@ -183,7 +183,7 @@ if (typeof type !== 'undefined' && type === 'team') {
       "@type": "ListItem",
       "position": idx + 1,
       "name": t.name,
-      "url": `${domain}/tournament-${t.id}.html`
+      "url": `${domain}/tournament-${t.id}`
     }));
   }
   let collSchema = {
@@ -507,7 +507,7 @@ if (currentUrl !== (domain + '/')) {
             "@type": "ListItem",
             "position": 2,
             "name": "Tournaments",
-            "item": domain + '/tournaments.html'
+            "item": domain + '/tournaments'
         });
         breadcrumbItems.push({
             "@type": "ListItem",
@@ -528,19 +528,21 @@ if (currentUrl !== (domain + '/')) {
         const teamClub = firstR.CLUB && firstR.CLUB !== 'Independent' ? firstR.CLUB : null;
         
         if (teamClub) {
-            const clubSlug = teamClub.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            const clubPath = typeof makePagePath === 'function'
+                ? makePagePath(teamClub, 'club-')
+                : `/club-${teamClub.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
             breadcrumbItems.push({
                 "@type": "ListItem",
                 "position": 2,
                 "name": teamClub,
-                "item": `${domain}/club-${clubSlug}.html`
+                "item": `${domain}${clubPath}`
             });
         } else {
             breadcrumbItems.push({
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Clubs",
-                "item": `${domain}/clubs.html`
+                "item": `${domain}/clubs`
             });
         }
         breadcrumbItems.push({
@@ -554,7 +556,7 @@ if (currentUrl !== (domain + '/')) {
             "@type": "ListItem",
             "position": 2,
             "name": "Clubs",
-            "item": domain + '/clubs.html'
+            "item": domain + '/clubs'
         });
         breadcrumbItems.push({
             "@type": "ListItem",
@@ -567,7 +569,7 @@ if (currentUrl !== (domain + '/')) {
             "@type": "ListItem",
             "position": 2,
             "name": "Leagues",
-            "item": domain + '/leagues.html'
+            "item": domain + '/leagues'
         });
         breadcrumbItems.push({
             "@type": "ListItem",
@@ -580,7 +582,7 @@ if (currentUrl !== (domain + '/')) {
             "@type": "ListItem",
             "position": 2,
             "name": "Age Divisions",
-            "item": domain + '/ages.html'
+            "item": domain + '/ages'
         });
         breadcrumbItems.push({
             "@type": "ListItem",
