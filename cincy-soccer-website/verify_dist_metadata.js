@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const { decodeBasicEntities } = require('./securityHelpers');
 
 const DIST_DIR = path.join(__dirname, 'dist');
+const NO_ADS_PAGES = new Set(['404.html', 'privacy-policy.html', 'cookie-policy.html']);
 
 function checkFileMetadata(filePath) {
     const html = fs.readFileSync(filePath, 'utf8');
@@ -33,15 +35,31 @@ function checkFileMetadata(filePath) {
     // Check Canonical URL
     if (!html.includes('<link rel="canonical"')) issues.push('Missing canonical link');
 
-    // Check Google AdSense
-    if (!html.includes('ca-pub-7915021068737339')) issues.push('Missing Google AdSense client script');
+    // Check Google AdSense policy & CSP external asset bans
+    if (NO_ADS_PAGES.has(relPath)) {
+        if (html.includes('adsbygoogle.js') || html.includes('ca-pub-7915021068737339')) {
+            issues.push('Non-content page must not include Google AdSense script');
+        }
+    } else if (!html.includes('ca-pub-7915021068737339')) {
+        issues.push('Missing Google AdSense client script');
+    }
+
+    if (html.includes('fonts.googleapis.com')) {
+        issues.push('Disallowed external Google Fonts stylesheet (blocked by CSP)');
+    }
+    if (html.includes('mirrors.creativecommons.org')) {
+        issues.push('Disallowed external Creative Commons icon URL (use /assets/*.svg)');
+    }
 
     // Check Title Length (Bing Webmaster Rule 50: Max 60 chars)
     const titleMatch = html.match(/<title>(.*?)<\/title>/i);
     if (!titleMatch) {
         issues.push('Missing <title> tag');
-    } else if (titleMatch[1].length > 60) {
-        issues.push(`Title tag too long (${titleMatch[1].length} chars > 60)`);
+    } else {
+        const renderedTitle = decodeBasicEntities(titleMatch[1]);
+        if (renderedTitle.length > 60) {
+            issues.push(`Title tag too long (${renderedTitle.length} chars > 60)`);
+        }
     }
 
     // Check Data Freshness Signals for AI Search Engines
@@ -58,18 +76,20 @@ function checkFileMetadata(filePath) {
         seenMeta.add(tag);
     });
 
-    // Check JSON-LD Syntax Validity
-    const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i);
-    if (jsonLdMatch) {
-        try {
-            const parsed = JSON.parse(jsonLdMatch[1]);
-            if (!parsed || (Array.isArray(parsed) && parsed.length === 0) || (typeof parsed === 'object' && Object.keys(parsed).length === 0)) {
-                issues.push('JSON-LD schema is empty');
+    // Check JSON-LD Syntax Validity (all JSON-LD blocks)
+    const jsonLdMatches = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)];
+    if (jsonLdMatches.length > 0) {
+        jsonLdMatches.forEach((m, idx) => {
+            try {
+                const parsed = JSON.parse(m[1]);
+                if (!parsed || (Array.isArray(parsed) && parsed.length === 0) || (typeof parsed === 'object' && Object.keys(parsed).length === 0)) {
+                    issues.push(`JSON-LD schema #${idx + 1} is empty`);
+                }
+            } catch (e) {
+                issues.push(`Malformed JSON-LD schema #${idx + 1} syntax: ${e.message}`);
             }
-        } catch (e) {
-            issues.push(`Malformed JSON-LD schema syntax: ${e.message}`);
-        }
-    } else if (!['404.html', 'privacy-policy.html', 'cookie-policy.html'].includes(relPath)) {
+        });
+    } else if (!NO_ADS_PAGES.has(relPath)) {
         issues.push('Missing JSON-LD structured data script');
     }
 

@@ -428,21 +428,25 @@
             </div>
         </div>
         <div class="compact-hero-bottom">
-            <h1><%- tournament.name %></h1>
+            <h1><%= tournament.name %></h1>
             <div class="hero-meta">
-                <span>📅 <%- tournament.dates %></span> • 
+                <span>📅 <%= tournament.dates %></span> • 
                 <% if (tournament.hostClub) { %>
-                    <span>⚽ <%- tournament.hostClub %></span> • 
+                    <span>⚽ <%= tournament.hostClub %></span> • 
                 <% } %>
-                <span>📍 <%- (tournament.venues || []).map(v => v.name).join(', ') %></span>
+                <span>📍 <%= (tournament.venues || []).map(v => v.name).join(', ') %></span>
             </div>
 
+            <%
+                const safeTournamentUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tournament.url) : '';
+                const safeTournamentWebsite = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tournament.website) : '';
+            %>
             <div class="hero-actions">
-                <% if (tournament.url) { %>
-                    <a href="<%- tournament.url %>" class="hero-btn-primary" target="_blank" rel="noopener">Official Schedule &amp; Brackets ➜</a>
+                <% if (safeTournamentUrl) { %>
+                    <a href="<%= safeTournamentUrl %>" class="hero-btn-primary" target="_blank" rel="noopener noreferrer">Official Schedule &amp; Brackets ➜</a>
                 <% } %>
-                <% if (tournament.website) { %>
-                    <a href="<%- tournament.website %>" class="hero-btn-secondary" target="_blank" rel="noopener">Visit Tournament Website ➜</a>
+                <% if (safeTournamentWebsite) { %>
+                    <a href="<%= safeTournamentWebsite %>" class="hero-btn-secondary" target="_blank" rel="noopener noreferrer">Visit Tournament Website ➜</a>
                 <% } %>
             </div>
         </div>
@@ -454,12 +458,12 @@
                 <ol>
                     <li><a href="index.html">Home</a></li>
                     <li><a href="tournaments.html">Tournaments</a></li>
-                    <li aria-current="page"><%- tournament.name %></li>
+                    <li aria-current="page"><%= tournament.name %></li>
                 </ol>
             </nav>
 
             <p class="intro-text">
-                <%- tournament.about %>
+                <%= tournament.about %>
             </p>
 
             <% if (divisionsList && divisionsList.length > 0) { %>
@@ -471,10 +475,10 @@
 
                 <div class="divisions-container" id="divisions-list">
                     <% divisionsList.forEach(function(div) { %>
-                    <div class="division-card" data-search="<%- div.name.toLowerCase() %> <%- div.teams.map(t => t.TEAM_NAME + ' ' + (t.CLUB || '')).join(' ').toLowerCase() %>">
+                    <div class="division-card" data-search="<%= div.name.toLowerCase() %> <%= div.teams.map(t => t.TEAM_NAME + ' ' + (t.CLUB || '')).join(' ').toLowerCase() %>">
                         <div class="division-header-row">
-                            <h2 class="division-title"><%- div.name %></h2>
-                            <span class="team-count-badge"><%- div.teams.length %> Teams</span>
+                            <h2 class="division-title"><%= div.name %></h2>
+                            <span class="team-count-badge"><%= div.teams.length %> Teams</span>
                         </div>
 
                         <div class="team-grid">
@@ -485,17 +489,17 @@
                             %>
                             <div class="team-row">
                                 <% if (isLocal) { %>
-                                    <a href="<%- teamUrl %>" class="team-link"><%- t.TEAM_NAME %></a>
+                                    <a href="<%= teamUrl %>" class="team-link"><%= t.TEAM_NAME %></a>
                                 <% } else { %>
-                                    <span class="team-plain"><%- t.TEAM_NAME %></span>
+                                    <span class="team-plain"><%= t.TEAM_NAME %></span>
                                 <% } %>
 
                                 <% if (t.CLUB && t.CLUB !== 'Independent') { %>
                                     <span class="team-club-sub">
                                         <% if (isLocal && clubUrl) { %>
-                                            <a href="<%- clubUrl %>"><%- t.CLUB %></a>
+                                            <a href="<%= clubUrl %>"><%= t.CLUB %></a>
                                         <% } else { %>
-                                            <%- t.CLUB %>
+                                            <%= t.CLUB %>
                                         <% } %>
                                     </span>
                                 <% } %>
@@ -509,10 +513,10 @@
                 <div class="empty-state-card">
                     <h3>Division Brackets &amp; Team Rosters Pending</h3>
                     <p>
-                        Participating teams and flight assignments for <strong><%- tournament.name %></strong> have not yet been published by tournament organizers. Check back closer to the tournament date, or visit the official tournament website for registration and entry details.
+                        Participating teams and flight assignments for <strong><%= tournament.name %></strong> have not yet been published by tournament organizers. Check back closer to the tournament date, or visit the official tournament website for registration and entry details.
                     </p>
-                    <% if (tournament.website) { %>
-                        <a href="<%- tournament.website %>" class="hero-btn-primary" target="_blank" rel="noopener">Visit Official Tournament Site ➜</a>
+                    <% if (safeTournamentWebsite) { %>
+                        <a href="<%= safeTournamentWebsite %>" class="hero-btn-primary" target="_blank" rel="noopener noreferrer">Visit Official Tournament Site ➜</a>
                     <% } %>
                 </div>
             <% } %>

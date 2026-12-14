@@ -363,7 +363,7 @@
             </div>
         </div>
         <div class="compact-hero-bottom">
-            <h1><%- teamName %></h1>
+            <h1><%= teamName %></h1>
             <div class="tags-row">
                 <% if (teamRows.length > 0 && teamRows[0].DIVISION) { 
                     const divInfo = normalizeDivision(teamRows[0].DIVISION);
@@ -371,22 +371,22 @@
                     const ageUrl = divInfo.gender && ageSlug ? `${divInfo.gender.toLowerCase()}-${ageSlug}.html` : null;
                 %>
                     <% if (ageUrl) { %>
-                        <a href="<%- ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span> <%- divInfo.label %></a>
+                        <a href="<%= ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span> <%= divInfo.label %></a>
                     <% } else { %>
-                        <span class="tag division-tag"><span aria-hidden="true">📅</span> <%- divInfo.label %></span>
+                        <span class="tag division-tag"><span aria-hidden="true">📅</span> <%= divInfo.label %></span>
                     <% } %>
                 <% } %>
                 
                 <% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>
-                    <a href="club-<%- makeFilename(teamRows[0].CLUB) %>" class="tag club-tag"><span aria-hidden="true">⚽</span> <%- teamRows[0].CLUB %></a>
+                    <a href="club-<%= makeFilename(teamRows[0].CLUB) %>" class="tag club-tag"><span aria-hidden="true">⚽</span> <%= teamRows[0].CLUB %></a>
                 <% } else if (teamRows.length > 0 && teamRows[0].CLUB) { %>
-                    <span class="tag"><span aria-hidden="true">⚽</span> <%- teamRows[0].CLUB %></span>
+                    <span class="tag"><span aria-hidden="true">⚽</span> <%= teamRows[0].CLUB %></span>
                 <% } %>
                 
                 <% if (teamRows.length > 0 && teamRows[0].LEAGUE && teamRows[0].LEAGUE !== 'Tournament Play Only') { 
                     const leagueUrl = `league-${makeFilename(teamRows[0].LEAGUE)}`;
                 %>
-                    <a href="<%- leagueUrl %>" class="tag league-tag"><span aria-hidden="true">🏆</span> <%- teamRows[0].LEAGUE %></a>
+                    <a href="<%= leagueUrl %>" class="tag league-tag"><span aria-hidden="true">🏆</span> <%= teamRows[0].LEAGUE %></a>
                 <% } %>
             </div>
         </div>
@@ -399,22 +399,22 @@
                 <ol>
                     <li><a href="index.html">Home</a></li>
                     <% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>
-                    <li><a href="club-<%- makeFilename(teamRows[0].CLUB) %>"><%- teamRows[0].CLUB %></a></li>
+                    <li><a href="club-<%= makeFilename(teamRows[0].CLUB) %>"><%= teamRows[0].CLUB %></a></li>
                     <% } else if (teamRows.length > 0 && teamRows[0].DIVISION) { 
                         const divInfo = normalizeDivision(teamRows[0].DIVISION);
                         const ageSlug = (divInfo.age || '').toLowerCase().replace(/[^a-z0-9]/g, '-');
                         const ageUrl = divInfo.gender && ageSlug ? `${divInfo.gender.toLowerCase()}-${ageSlug}.html` : null;
                     %>
                         <% if (ageUrl) { %>
-                            <li><a href="<%- ageUrl %>"><%- teamRows[0].DIVISION %></a></li>
+                            <li><a href="<%= ageUrl %>"><%= teamRows[0].DIVISION %></a></li>
                         <% } %>
                     <% } %>
-                    <li aria-current="page"><%- teamName %></li>
+                    <li aria-current="page"><%= teamName %></li>
                 </ol>
             </nav>
 
             <p class="intro-text">
-                <strong><%- teamName %></strong> is a competitive youth soccer team based in Cincinnati, OH<% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>, affiliated with <%- teamRows[0].CLUB %><% } %>. For the <%= currentSeason %> season, they are competing <% if (teamRows.length > 0 && teamRows[0].DIVISION) { %>in the <%- teamRows[0].DIVISION %> bracket<% } %><% if (teamRows.length > 0 && teamRows[0].LEAGUE && teamRows[0].LEAGUE !== 'Tournament Play Only') { %> within the <%- teamRows[0].LEAGUE %><% } %><% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %> and participating in <%= tournaments.length %> regional youth tournament<%= tournaments.length > 1 ? 's' : '' %><% } %>.
+                <strong><%= teamName %></strong> is a competitive youth soccer team based in Cincinnati, OH<% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>, affiliated with <%= teamRows[0].CLUB %><% } %>. For the <%= currentSeason %> season, they are competing <% if (teamRows.length > 0 && teamRows[0].DIVISION) { %>in the <%= teamRows[0].DIVISION %> bracket<% } %><% if (teamRows.length > 0 && teamRows[0].LEAGUE && teamRows[0].LEAGUE !== 'Tournament Play Only') { %> within the <%= teamRows[0].LEAGUE %><% } %><% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %> and participating in <%= tournaments.length %> regional youth tournament<%= tournaments.length > 1 ? 's' : '' %><% } %>.
             </p>
 
             <% const validLeagueRows = teamRows.filter(r => r.LEAGUE && r.LEAGUE !== 'Tournament Play Only'); %>
@@ -426,25 +426,28 @@
                     const ageSlug = (divInfo.age || '').toLowerCase().replace(/[^a-z0-9]/g, '-');
                     const ageUrl = divInfo.gender && ageSlug ? `${divInfo.gender.toLowerCase()}-${ageSlug}.html` : null;
                     const leagueUrl = `league-${makeFilename(row.LEAGUE)}`;
+                    const safeScheduleUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(row.SCHEDULE_LINK) : '';
                     
                     const leagueConfig = leaguesConfig.find(l => l.id === row.LEAGUE);
                     const fullLeagueName = leagueConfig ? leagueConfig.name : row.LEAGUE;
                 %>
                 <div class="participation-card">
                     <div class="participation-league">
-                        <span aria-hidden="true">🏆</span> <a href="<%- leagueUrl %>"><%- fullLeagueName %></a>
+                        <span aria-hidden="true">🏆</span> <a href="<%= leagueUrl %>"><%= fullLeagueName %></a>
                     </div>
                     <div class="participation-division">
                         <span aria-hidden="true">📅</span> 
                         <% if (ageUrl) { %>
-                            <a href="<%- ageUrl %>"><%- row.DIVISION %></a>
+                            <a href="<%= ageUrl %>"><%= row.DIVISION %></a>
                         <% } else { %>
-                            <span><%- row.DIVISION %></span>
+                            <span><%= row.DIVISION %></span>
                         <% } %>
                     </div>
+                    <% if (safeScheduleUrl) { %>
                     <div style="margin-top: 25px;">
-                        <a href="<%- row.SCHEDULE_LINK %>" class="btn" target="_blank" rel="noopener">View Schedule &amp; Standings ➜</a>
+                        <a href="<%= safeScheduleUrl %>" class="btn" target="_blank" rel="noopener noreferrer">View Schedule &amp; Standings ➜</a>
                     </div>
+                    <% } %>
                 </div>
                 <% }); %>
             </div>
@@ -455,19 +458,20 @@
             <div class="league-participation">
                 <% tournaments.forEach(function(t) { 
                     const tournamentUrl = `tournament-${t.id}.html`;
+                    const safeTourneySchedule = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.scheduleLink) : '';
                 %>
                 <div class="participation-card">
                     <div class="participation-league">
-                        <span aria-hidden="true">⚽</span> <a href="<%- tournamentUrl %>"><%- t.name %></a>
+                        <span aria-hidden="true">⚽</span> <a href="<%= tournamentUrl %>"><%= t.name %></a>
                     </div>
                     <div class="participation-division" style="margin-bottom: 20px;">
-                        <span aria-hidden="true">📅</span> <%- t.division %><% if (t.dates) { %> • <span><%- t.dates %></span><% } %>
+                        <span aria-hidden="true">📅</span> <%= t.division %><% if (t.dates) { %> • <span><%= t.dates %></span><% } %>
                     </div>
                     <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-top: 20px;">
-                        <% if (t.scheduleLink) { %>
-                            <a href="<%- t.scheduleLink %>" class="btn" target="_blank" rel="noopener" style="flex: 1; min-width: 220px;">View Tournament Schedule ➜</a>
+                        <% if (safeTourneySchedule) { %>
+                            <a href="<%= safeTourneySchedule %>" class="btn" target="_blank" rel="noopener noreferrer" style="flex: 1; min-width: 220px;">View Tournament Schedule ➜</a>
                         <% } %>
-                        <a href="<%- tournamentUrl %>" class="btn" style="flex: 1; min-width: 220px; background: var(--primary);">Tournament Details ➜</a>
+                        <a href="<%= tournamentUrl %>" class="btn" style="flex: 1; min-width: 220px; background: var(--primary);">Tournament Details ➜</a>
                     </div>
                 </div>
                 <% }); %>

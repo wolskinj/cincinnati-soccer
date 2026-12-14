@@ -344,7 +344,7 @@
                         const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
                         const url=`${p0}-${p1}.html`; 
                     %>
-                        <a href="<%- url %>" class="dir-link"><%- g %></a>
+                        <a href="<%= url %>" class="dir-link"><%= g %></a>
                     <% }); %>
                 </div>
 
@@ -356,7 +356,7 @@
                         const p1 = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '-'); 
                         const url=`${p0}-${p1}.html`; 
                     %>
-                        <a href="<%- url %>" class="dir-link"><%- g %></a>
+                        <a href="<%= url %>" class="dir-link"><%= g %></a>
                     <% }); %>
                 </div>
             </div>

@@ -454,14 +454,15 @@
             </div>
         </div>
         <div class="compact-hero-bottom">
-            <h1><%- title %></h1>
+            <h1><%= title %></h1>
             <% if (typeof clubAbout !=='undefined' && clubAbout) { %>
                 <p style="font-size: 1.05rem; line-height: 1.6; color: rgba(255,255,255,0.8); max-width: 800px; margin: 15px auto 0 auto; text-align: center;">
-                    <%- clubAbout %>
+                    <%= clubAbout %>
                 </p>
-                <% if (typeof clubWebsite !== 'undefined' && clubWebsite) { %>
+                <% const safeClubWebsite = (typeof clubWebsite !== 'undefined' && clubWebsite) ? (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(clubWebsite) : '') : ''; %>
+                <% if (safeClubWebsite) { %>
                     <div style="margin-top: 15px; text-align: center;">
-                        <a href="<%- clubWebsite %>" class="btn" target="_blank" rel="noopener" style="display: inline-block; max-width: 280px; padding: 10px 20px; font-size: 0.95rem; font-weight: 700; background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; text-decoration: none; transition: background 0.2s;">
+                        <a href="<%= safeClubWebsite %>" class="btn" target="_blank" rel="noopener noreferrer" style="display: inline-block; max-width: 280px; padding: 10px 20px; font-size: 0.95rem; font-weight: 700; background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; text-decoration: none; transition: background 0.2s;">
                             Visit Club Website ➜
                         </a>
                     </div>
@@ -469,7 +470,7 @@
             <% } %>
             <% if (typeof divisionAbout !=='undefined' && divisionAbout) { %>
                 <p style="font-size: 1.05rem; line-height: 1.6; color: rgba(255,255,255,0.8); max-width: 800px; margin: 15px auto 0 auto; text-align: center;">
-                    <%- divisionAbout %>
+                    <%= divisionAbout %>
                 </p>
             <% } %>
         </div>
@@ -487,7 +488,7 @@
                     <% } else if (typeof type !== 'undefined' && type === 'age') { %>
                         <li><a href="ages.html">Age Divisions</a></li>
                     <% } %>
-                    <li aria-current="page"><%- title %></li>
+                    <li aria-current="page"><%= title %></li>
                 </ol>
             </nav>
 
@@ -498,24 +499,29 @@
             </div>
 
             <div id="team-list">
-                <% if (seasonInfo) { %>
+                <% if (seasonInfo) { 
+                    const safeSeasonLink = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(seasonLink) : '';
+                    const safeLeagueWebsite = (typeof leagueWebsite !== 'undefined' && leagueWebsite) ? (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(leagueWebsite) : '') : '';
+                %>
                     <div class="league-header">
-                        <h3><%- typeof seasonName !== 'undefined' ? seasonName : (typeof currentSeason !== 'undefined' ? currentSeason : 'Season Overview') %></h3>
-                        <p><%- typeof seasonDetails !== 'undefined' ? seasonDetails : seasonInfo.replace(typeof currentSeason !== 'undefined' ? currentSeason : '', '').trim() %></p>
+                        <h3><%= typeof seasonName !== 'undefined' ? seasonName : (typeof currentSeason !== 'undefined' ? currentSeason : 'Season Overview') %></h3>
+                        <p><%= typeof seasonDetails !== 'undefined' ? seasonDetails : seasonInfo.replace(typeof currentSeason !== 'undefined' ? currentSeason : '', '').trim() %></p>
                     
                     <% if (typeof leagueAbout !== 'undefined' && leagueAbout) { %>
                         <p style=" font-size: 0.95rem; line-height: 1.6; color: var(--text-light); max-width: 750px;
                                 text-align: justify; margin: 0 auto 20px auto; padding: 15px; border-left: 4px solid
                                 var(--accent); background: var(--bg); border-radius: 4px;">
-                                <%- leagueAbout %>
+                                <%= leagueAbout %>
                                     </p>
                                     <% } %>
 
-                                        <a href=" <%- seasonLink %>" class="btn" target="_blank">
+                                        <% if (safeSeasonLink) { %>
+                                        <a href="<%= safeSeasonLink %>" class="btn" target="_blank" rel="noopener noreferrer">
                                             View Official Season Schedule ➜
                                         </a>
-                                        <% if (typeof leagueWebsite !=='undefined' && leagueWebsite) { %>
-                                            <a href="<%- leagueWebsite %>" class="btn" target="_blank"
+                                        <% } %>
+                                        <% if (safeLeagueWebsite) { %>
+                                            <a href="<%= safeLeagueWebsite %>" class="btn" target="_blank" rel="noopener noreferrer"
                                                 style="margin-top: 10px; background: var(--text-light);">
                                                 Visit League Website ➜
                                             </a>
@@ -527,20 +533,20 @@
                             ageUrl=`${divInfo.gender.toLowerCase()}-${divInfo.age.toLowerCase().replace(/[^a-z0-9]/g, '-'
                             )}.html`; const leagueUrl=`league-${makeFilename(team.LEAGUE)}`; %>
                             <div class="team-card">
-                                <h3 class="team-name"><a href="team-<%- makeFilename(team.TEAM_NAME) %>"><%- team.TEAM_NAME %></a></h3>
+                                <h3 class="team-name"><a href="team-<%= makeFilename(team.TEAM_NAME) %>"><%= team.TEAM_NAME %></a></h3>
                                 <div class="tags-row">
-                                    <a href="<%- ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span>
-                                        <%- divInfo.label %></a>
+                                    <a href="<%= ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span>
+                                        <%= divInfo.label %></a>
                                     <% if (team.CLUB && team.CLUB !=='Independent' ) { %>
-                                        <a href="club-<%- makeFilename(team.CLUB) %>" class="tag club-tag"><span
-                                                aria-hidden="true">⚽</span> <%- team.CLUB %></a>
+                                        <a href="club-<%= makeFilename(team.CLUB) %>" class="tag club-tag"><span
+                                                aria-hidden="true">⚽</span> <%= team.CLUB %></a>
                                         <% } else { %>
-                                            <span class="tag"><span aria-hidden="true">⚽</span> <%- team.CLUB %></span>
+                                            <span class="tag"><span aria-hidden="true">⚽</span> <%= team.CLUB %></span>
                                             <% } %>
-                                                <a href="<%- leagueUrl %>" class="tag league-tag"><span
-                                                        aria-hidden="true">🏆</span> <%- team.LEAGUE %></a>
+                                                <a href="<%= leagueUrl %>" class="tag league-tag"><span
+                                                        aria-hidden="true">🏆</span> <%= team.LEAGUE %></a>
                                 </div>
-                                <div class="team-division"><%- team.DIVISION %></div>
+                                <div class="team-division"><%= team.DIVISION %></div>
                             </div>
                             <% }); %>
             </div>

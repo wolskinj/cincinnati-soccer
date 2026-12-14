@@ -1,7 +1,12 @@
-const csv = require('csv-parser');
-const fs = require('fs');
 const path = require('path');
-const { launchOptimizedPage, createCsvWriters } = require('./browserHelper');
+const { launchOptimizedPage } = require('./browserHelper');
+const {
+    CaptchaBlockedError,
+    assertNotCaptchaBlocked,
+    readCsvFile,
+    safeCloseBrowser,
+    createStagedCsvSession
+} = require('./pipelineSafety');
 
 const BATCH_SIZE = 10;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -9,16 +14,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 async function startHarvester() {
     console.log("🚜 Harvester Robot (Resource Optimized & Batch Mode) starting...");
 
-    const divisions = [];
-    await new Promise((resolve) => {
-        fs.createReadStream(path.join(__dirname, '../data/scraped_divisions.csv'))
-            .pipe(csv())
-            .on('data', (row) => divisions.push(row))
-            .on('end', () => resolve());
-    });
+    const divisions = await readCsvFile(path.join(__dirname, '../data/scraped_divisions.csv'));
     console.log(`🗺️ Loaded map with ${divisions.length} divisions.`);
 
-    const { initWriter, appendWriter } = createCsvWriters(
+    if (divisions.length === 0) {
+        throw new Error('scraped_divisions.csv has 0 divisions. Aborting harvest without modifying all_teams.csv.');
+    }
+
+    const session = createStagedCsvSession(
         path.join(__dirname, '../data/all_teams.csv'),
         [
             {id: 'league', title: 'LEAGUE'},
@@ -27,70 +30,95 @@ async function startHarvester() {
             {id: 'link', title: 'SCHEDULE_LINK'}
         ]
     );
-    await initWriter.writeRecords([]);
+    let failedDivisions = 0;
 
-    for (let i = 0; i < divisions.length; i += BATCH_SIZE) {
-        const batch = divisions.slice(i, i + BATCH_SIZE);
-        console.log(`\n📦 Processing Batch ${Math.floor(i / BATCH_SIZE) + 1} (Items ${i + 1} to ${i + batch.length})...`);
-        
-        const { browser, page } = await launchOptimizedPage({
-            blockedResourceTypes: ['image', 'stylesheet', 'font', 'media']
-        });
-        
-        const batchResults = [];
+    try {
+        await session.init([]);
 
-        for (const division of batch) {
-            console.log(`   Visiting: [${division.LEAGUE}] ${division.DIVISION_NAME}`);
+        for (let i = 0; i < divisions.length; i += BATCH_SIZE) {
+            const batch = divisions.slice(i, i + BATCH_SIZE);
+            console.log(`\n📦 Processing Batch ${Math.floor(i / BATCH_SIZE) + 1} (Items ${i + 1} to ${i + batch.length})...`);
             
-            let success = false;
-            let attempt = 0;
+            const { browser, page } = await launchOptimizedPage({
+                blockedResourceTypes: ['image', 'stylesheet', 'font', 'media']
+            });
+            
+            const batchResults = [];
 
-            while (attempt < 2 && !success) {
-                attempt++;
-                try {
-                    await page.goto(division.LINK_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+            try {
+                for (const division of batch) {
+                    console.log(`   Visiting: [${division.LEAGUE}] ${division.DIVISION_NAME}`);
+                    
+                    let success = false;
+                    let attempt = 0;
 
-                    const teamsOnPage = await page.evaluate((currentDiv, currentLeague) => {
-                        const uniqueTeams = new Map();
-                        const links = document.querySelectorAll('td a[href*="team="]');
+                    while (attempt < 2 && !success) {
+                        attempt++;
+                        try {
+                            await page.goto(division.LINK_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+                            await assertNotCaptchaBlocked(page, `${division.LEAGUE} ${division.DIVISION_NAME}`);
 
-                        links.forEach(link => {
-                            const teamUrl = link.href;
-                            const teamName = link.innerText.trim();
-                            if (teamName && !uniqueTeams.has(teamUrl)) {
-                                uniqueTeams.set(teamUrl, {
-                                    league: currentLeague, 
-                                    division: currentDiv,
-                                    team: teamName,
-                                    link: teamUrl
+                            const teamsOnPage = await page.evaluate((currentDiv, currentLeague) => {
+                                const uniqueTeams = new Map();
+                                const links = document.querySelectorAll('td a[href*="team="]');
+
+                                links.forEach(link => {
+                                    const teamUrl = link.href;
+                                    const teamName = link.innerText.trim();
+                                    if (teamName && !uniqueTeams.has(teamUrl)) {
+                                        uniqueTeams.set(teamUrl, {
+                                            league: currentLeague, 
+                                            division: currentDiv,
+                                            team: teamName,
+                                            link: teamUrl
+                                        });
+                                    }
                                 });
+                                return Array.from(uniqueTeams.values());
+                            }, division.DIVISION_NAME, division.LEAGUE);
+
+                            console.log(`      -> Found ${teamsOnPage.length} teams.`);
+                            batchResults.push(...teamsOnPage);
+                            success = true;
+                            await sleep(250); 
+
+                        } catch (error) {
+                            if (error instanceof CaptchaBlockedError) {
+                                throw error;
                             }
-                        });
-                        return Array.from(uniqueTeams.values());
-                    }, division.DIVISION_NAME, division.LEAGUE);
+                            console.log(`      ⚠️ Attempt ${attempt} failed for ${division.DIVISION_NAME}: ${error.message}`);
+                        }
+                    }
 
-                    console.log(`      -> Found ${teamsOnPage.length} teams.`);
-                    batchResults.push(...teamsOnPage);
-                    success = true;
-                    await sleep(250); 
-
-                } catch (error) {
-                    console.log(`      ⚠️ Attempt ${attempt} failed for ${division.DIVISION_NAME}: ${error.message}`);
+                    if (!success) {
+                        failedDivisions++;
+                    }
                 }
+            } finally {
+                await safeCloseBrowser(browser);
             }
+
+            if (batchResults.length > 0) {
+                await session.append(batchResults);
+                console.log(`   💾 Staged ${batchResults.length} teams from this batch.`);
+            }
+
+            console.log("   ♻️  Browser recycled. Cooling down...");
+            await sleep(500);
         }
 
-        if (batchResults.length > 0) {
-            await appendWriter.writeRecords(batchResults);
-            console.log(`   💾 Saved ${batchResults.length} teams from this batch.`);
+        if (failedDivisions > 0) {
+            throw new Error(
+                `Aborted: ${failedDivisions} division(s) failed to harvest. Existing all_teams.csv preserved without partial overwrite.`
+            );
         }
 
-        await browser.close();
-        console.log("   ♻️  Browser recycled. Cooling down...");
-        await sleep(500);
+        await session.commit({ minRecords: 1 });
+        console.log(`\n✅ ALL DONE! 'all_teams.csv' updated atomically with ${session.getWrittenCount()} teams.`);
+    } catch (err) {
+        session.abort();
+        throw err;
     }
-
-    console.log("\n✅ ALL DONE! 'all_teams.csv' is complete.");
 }
 
 startHarvester().catch((err) => {

@@ -8,7 +8,19 @@
         let searchIndex = null;
 
         function isSafeUrl(url) {
-            return typeof url === 'string' && (url.startsWith('/') || /^https?:\/\//i.test(url));
+            if (typeof url !== 'string') return false;
+            const trimmed = url.trim();
+            if (!trimmed || /^(\/\/|\/\\)/.test(trimmed) || trimmed.includes('\\')) return false;
+            try {
+                if (trimmed.startsWith('/')) {
+                    const parsed = new URL(trimmed, 'https://cincinnati.soccer');
+                    return parsed.origin === 'https://cincinnati.soccer';
+                }
+                const parsed = new URL(trimmed);
+                return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            } catch {
+                return false;
+            }
         }
 
         function renderSearchResults(matches, query) {

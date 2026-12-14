@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { buildCanonicalLookup } = require('./clubNormalizer');
+const { readCsvFile, writeFileAtomic } = require('./pipelineSafety');
 
 const CLUB_MAPPINGS_FILE = path.join(__dirname, 'club_mappings.json');
 const CLEAN_TEAMS_FILE = path.join(__dirname, '../data/clean_teams.csv');
@@ -31,14 +32,11 @@ async function run() {
     Object.keys(clubContext).forEach(c => rawClubs.add(c));
 
     if (fs.existsSync(CLEAN_TEAMS_FILE)) {
-        const lines = fs.readFileSync(CLEAN_TEAMS_FILE, 'utf-8').split('\n');
-        lines.slice(1).forEach(line => {
-            const parts = line.split(',');
-            if (parts[4]) {
-                const club = parts[4].trim();
-                if (club && club !== 'Independent') {
-                    rawClubs.add(club);
-                }
+        const rows = await readCsvFile(CLEAN_TEAMS_FILE);
+        rows.forEach((row) => {
+            const club = row.CLUB ? row.CLUB.trim() : '';
+            if (club && club !== 'Independent') {
+                rawClubs.add(club);
             }
         });
     }
@@ -157,6 +155,10 @@ ${JSON.stringify(batchClubs)}
         await sleep(2000);
     }
 
+    if (clubsList.length > 0 && allDescriptions.length === 0) {
+        throw new Error('All club generation batches failed. Aborting without overwriting data/clubs.json.');
+    }
+
     // Preserve any existing confirmed clubs that were not returned in current batch
     Object.values(existingClubsMap).forEach(existing => {
         if (!allDescriptions.some(d => d.name.toLowerCase() === existing.name.toLowerCase())) {
@@ -176,7 +178,7 @@ ${JSON.stringify(batchClubs)}
 
     const finalDescriptions = Array.from(finalDescriptionsMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-    fs.writeFileSync(OUTPUT_JSON, JSON.stringify(finalDescriptions, null, 4));
+    await writeFileAtomic(OUTPUT_JSON, JSON.stringify(finalDescriptions, null, 4));
     console.log(`✅ Successfully generated descriptions & website candidates for ${finalDescriptions.length} clubs!`);
     console.log(`Saved to data/clubs.json`);
 }

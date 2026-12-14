@@ -340,7 +340,7 @@
                 <h3>Club Directory</h3>
                 <div class="link-grid">
                     <% clubsGroups.forEach(function(c) { %>
-                        <a href="club-<%- makeFilename(c) %>" class="dir-link"><%- c %></a>
+                        <a href="club-<%= makeFilename(c) %>" class="dir-link"><%= c %></a>
                     <% }); %>
                 </div>
             </div>

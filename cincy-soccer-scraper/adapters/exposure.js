@@ -2,6 +2,8 @@
  * Exposure Events Platform Adapter for Tournaments
  */
 
+const { assertNotCaptchaBlocked } = require('../pipelineSafety');
+
 function cleanDivisionName(raw) {
     if (!raw) return '';
     return raw
@@ -33,6 +35,7 @@ async function discoverDivisions(page, tournament) {
         console.log(`      ⚠️ Warning: Initial goto failed (${e.message}), retrying...`);
         await page.goto(teamsUrl, { waitUntil: 'load', timeout: 45000 });
     }
+    await assertNotCaptchaBlocked(page, `${tournament.name} (/teams)`);
 
     const divisions = await page.evaluate((tournamentId, currentUrl) => {
         const results = [];
