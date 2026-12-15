@@ -3,342 +3,26 @@
 
 <head>
     <%- include('partials/head') %>
-
-    <style>
-        :root {
-            --primary: #002147;
-            --primary-dark: #001F3F;
-            --accent: #E31837;
-            --white: #FFFFFF;
-            --bg: #f8fafc;
-            --text-main: #002147;
-            --text-light: #475569;
-            --border: #e2e8f0;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: var(--bg);
-            color: var(--text-main);
-            margin: 0;
-            padding: 0;
-            scroll-behavior: smooth;
-        }
-
-        /* COMPACT HERO & SEARCH SECTION */
-        .compact-hero {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-            color: var(--white);
-            padding: 20px 20px 40px;
-            border-bottom: 4px solid var(--accent);
-            position: relative;
-        }
-
-        .compact-hero-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            max-width: 1000px;
-            margin: 0 auto 30px;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .compact-logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--white);
-            font-weight: 800;
-            font-size: 1.2rem;
-            letter-spacing: -0.5px;
-        }
-
-        .compact-logo img {
-            height: 40px;
-            width: auto;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-        }
-
-        .compact-search-container {
-            position: relative;
-            flex-grow: 1;
-            max-width: 500px;
-            z-index: 50;
-        }
-
-        .compact-search-input {
-            width: 100%;
-            padding: 12px 20px;
-            border-radius: 50px;
-            border: none;
-            font-size: 1rem;
-            font-family: inherit;
-            background: rgba(255, 255, 255, 0.1);
-            color: var(--white);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            transition: all 0.2s;
-        }
-
-        .compact-search-input::placeholder {
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        .compact-search-input:focus {
-            outline: none;
-            background: var(--white);
-            color: var(--text-main);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(227, 24, 55, 0.3);
-        }
-
-        .compact-hero-bottom {
-            max-width: 1000px;
-            margin: 0 auto;
-        }
-
-        .compact-hero-bottom h1 {
-            font-size: 2.2rem;
-            font-weight: 800;
-            margin: 0;
-            letter-spacing: -0.5px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-        }
-
-        .search-results {
-            position: absolute;
-            top: calc(100% + 10px);
-            left: 0;
-            right: 0;
-            background: var(--white);
-            border-radius: 16px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-            max-height: 400px;
-            overflow-y: auto;
-            display: none;
-            text-align: left;
-            border: 1px solid var(--border);
-        }
-
-        .search-results.active {
-            display: block;
-        }
-
-        .search-item {
-            padding: 15px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            text-decoration: none;
-            color: var(--text-main);
-            border-bottom: 1px solid var(--border);
-            transition: background 0.2s;
-        }
-
-        .search-item:last-child {
-            border-bottom: none;
-        }
-
-        .search-item:hover {
-            background: #f1f5f9;
-        }
-
-        .search-item-title {
-            font-weight: 700;
-            font-size: 1.1rem;
-        }
-
-        .search-item-meta {
-            font-size: 0.85rem;
-            color: var(--text-light);
-            background: var(--bg);
-            padding: 4px 10px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-        }
-
-        /* HUB CARDS SECTION */
-        .hub-container {
-            max-width: 1200px;
-            margin: -50px auto 60px;
-            padding: 0 20px;
-            position: relative;
-            z-index: 10;
-        }
-
-        .hub-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 25px;
-        }
-
-        .hub-card {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 220px;
-            border-radius: 16px;
-            text-decoration: none;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .hub-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-        }
-
-        .hub-card img {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            z-index: 1;
-            transition: transform 0.4s;
-        }
-
-        .hub-card:hover img {
-            transform: scale(1.05);
-        }
-
-        .hub-card::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 33, 71, 0.7); /* Navy overlay */
-            z-index: 2;
-            transition: background 0.3s;
-        }
-
-        .hub-card:hover::after {
-            background: rgba(0, 33, 71, 0.6);
-        }
-
-        .hub-card h2 {
-            position: relative;
-            z-index: 3;
-            color: var(--white);
-            font-size: 1.8rem;
-            font-weight: 800;
-            margin: 0;
-            text-align: center;
-            letter-spacing: -0.5px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-        }
-
-        /* DIRECTORY SECTIONS */
-        .directory-container {
-            max-width: 1000px;
-            margin: 0 auto 60px;
-            padding: 0 20px;
-        }
-
-        .directory-section {
-            background: var(--white);
-            border-radius: 16px;
-            padding: 40px;
-            margin-bottom: 40px;
-            border: 1px solid var(--border);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-
-        .directory-section h3 {
-            font-size: 1.8rem;
-            color: var(--primary);
-            margin-top: 0;
-            margin-bottom: 25px;
-            border-bottom: 2px solid var(--border);
-            padding-bottom: 10px;
-        }
-
-        .link-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 15px;
-        }
-
-        a.dir-link {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 15px;
-            background: var(--bg);
-            color: var(--primary);
-            text-decoration: none;
-            border-radius: 8px;
-            font-weight: 700;
-            border: 1px solid var(--border);
-            transition: all 0.2s;
-            text-align: center;
-            min-height: 70px;
-        }
-
-        a.dir-link:hover {
-            border-color: var(--accent);
-            color: var(--accent);
-            background: var(--white);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-
-        /* FOOTER */
-        footer {
-            text-align: center;
-            margin-top: 80px;
-            padding: 60px 20px;
-            background: var(--primary);
-            color: #cbd5e1;
-            font-size: 0.9rem;
-        }
-    </style>
 </head>
 
 <body>
+    <%- include('partials/header', { heroTitle: 'Age Divisions', activeNav: 'ages' }) %>
 
-    <header class="compact-hero">
-        <div class="compact-hero-top">
-            <a href="/" class="compact-logo">
-                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
-                <span>cincinnati.soccer</span>
-            </a>
-            <div class="compact-search-container">
-                <input type="search" id="global-search" class="compact-search-input" placeholder="Search for a team, club, or division..." autocomplete="off">
-                <div id="search-results" class="search-results">
-                    <!-- Javascript will inject results here -->
-                </div>
-            </div>
-        </div>
-        <div class="compact-hero-bottom">
-            <h1>Age Divisions</h1>
-        </div>
-    </header>
-
-    <main>
-        <!-- DIRECTORY CONTENT -->
+    <main id="main-content">
         <div class="directory-container">
-            <nav aria-label="breadcrumb" class="breadcrumb" style="margin-bottom: 25px; font-size: 0.9rem;">
-                <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap;">
-                    <li><a href="/" style="color: var(--primary); text-decoration: none; font-weight: 500;">Home</a></li>
-                    <li style="display: flex; align-items: center;" aria-current="page"><span style="margin: 0 8px; color: #94a3b8;">›</span>Age Divisions</li>
+            <nav aria-label="Breadcrumb" class="breadcrumb">
+                <ol>
+                    <li><a href="/">Home</a></li>
+                    <li aria-current="page">Age Divisions</li>
                 </ol>
             </nav>
 
-            <div id="age-section" class="directory-section">
-                <h3>Age Divisions</h3>
-                <h4 style="color: var(--text-light); margin-top: 0;">Boys</h4>
-                <div class="link-grid" style="margin-bottom: 30px;">
-                    <% boysGroups.forEach(function(g) { 
+            <section id="age-section" class="directory-section">
+                <h2>Age Divisions</h2>
+
+                <h3 class="directory-subhead">Boys</h3>
+                <div class="link-grid link-grid--boys">
+                    <% boysGroups.forEach(function(g) {
                         const url = makeAgePath(g);
                         if (!url) return;
                     %>
@@ -346,22 +30,20 @@
                     <% }); %>
                 </div>
 
-                <h4 style="color: var(--text-light); margin-top: 0;">Girls</h4>
+                <h3 class="directory-subhead">Girls</h3>
                 <div class="link-grid">
-                    <% girlsGroups.forEach(function(g) { 
+                    <% girlsGroups.forEach(function(g) {
                         const url = makeAgePath(g);
                         if (!url) return;
                     %>
                         <a href="<%= url %>" class="dir-link"><%= g %></a>
                     <% }); %>
                 </div>
-            </div>
-
+            </section>
         </div>
     </main>
 
     <%- include('partials/footer') %>
-
     <%- include('partials/search-script') %>
 </body>
 </html>

@@ -53,9 +53,19 @@ function decodeBasicEntities(str) {
         .replace(/&amp;/gi, '&');
 }
 
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 module.exports = {
     sanitizeExternalUrl,
     safeJsonLd,
     isSafeSearchUrl,
-    decodeBasicEntities
+    decodeBasicEntities,
+    escapeHtml
 };

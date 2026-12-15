@@ -4,6 +4,7 @@ const { decodeBasicEntities } = require('./securityHelpers');
 
 const DIST_DIR = path.join(__dirname, 'dist');
 const NO_ADS_PAGES = new Set(['404.html', 'privacy-policy.html', 'cookie-policy.html']);
+const STATIC_LEGAL_PAGES = new Set(['privacy-policy.html', 'cookie-policy.html']);
 
 function checkFileMetadata(filePath) {
     const html = fs.readFileSync(filePath, 'utf8');
@@ -72,6 +73,28 @@ function checkFileMetadata(filePath) {
         issues.push('Disallowed external Creative Commons icon URL (use /assets/*.svg)');
     }
 
+    // P2 Externalized Assets, Strict CSP Hygiene & Legal Cleanliness
+    if (html.includes('FAQPage')) {
+        issues.push('FAQPage schema must be omitted');
+    }
+    if (/\bonkeyup=/i.test(html)) {
+        issues.push('Inline onkeyup handler must be removed (externalized to /assets/site.js)');
+    }
+    if (html.includes('__________')) {
+        issues.push('Unreplaced blank legal placeholder found (__________)');
+    }
+    if (!STATIC_LEGAL_PAGES.has(relPath)) {
+        if (!html.includes('/assets/site.css')) {
+            issues.push('Missing external stylesheet /assets/site.css');
+        }
+        if (!html.includes('/assets/site.js')) {
+            issues.push('Missing external script /assets/site.js');
+        }
+        if (/<style\b/i.test(html)) {
+            issues.push('Inline <style> block found in template-generated HTML');
+        }
+    }
+
     // Check Title Length (Bing Webmaster Rule 50: Max 60 chars)
     const titleMatch = html.match(/<title>(.*?)<\/title>/i);
     if (!titleMatch) {
@@ -119,10 +142,16 @@ function checkFileMetadata(filePath) {
         if (!html.includes('"@type": "SportsEvent"')) issues.push('Tournament page missing SportsEvent Schema.org type');
         if (!html.includes('hub-tournaments-og.jpg')) issues.push('Tournament page missing dedicated hub-tournaments-og.jpg OG image');
     }
+    if (relPath === 'tournament-community-kickoff-2026.html' && !html.includes('"addressRegion": "KY"')) {
+        issues.push('Community Kickoff 2026 missing Elizabethtown, KY addressRegion in JSON-LD');
+    }
 
     if (relPath === 'tournaments.html') {
         if (!html.includes('"@type": "ItemList"')) issues.push('Tournaments hub missing ItemList Schema.org type');
         if (!html.includes('hub-tournaments-og.jpg')) issues.push('Tournaments hub missing dedicated hub-tournaments-og.jpg OG image');
+    }
+    if (['clubs.html', 'ages.html', 'leagues.html', 'tournaments.html'].includes(relPath)) {
+        if (!html.includes('aria-current="page"')) issues.push('Directory hub nav missing literal aria-current="page" attribute');
     }
 
     return { relPath, issues };

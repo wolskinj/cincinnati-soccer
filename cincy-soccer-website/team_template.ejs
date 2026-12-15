@@ -3,403 +3,67 @@
 
 <head>
     <%- include('partials/head') %>
-
-    <style>
-        :root {
-            --primary: #002147;
-            --primary-dark: #001F3F;
-            --accent: #E31837;
-            --accent-hover: #C41230;
-            --white: #FFFFFF;
-
-            --bg: #f8fafc;
-            --card-bg: #ffffff;
-            --text-main: #002147;
-            --text-light: #475569;
-            --border: #e2e8f0;
-
-            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-            background-color: var(--bg);
-            color: var(--text-main);
-            margin: 0;
-            padding: 0;
-            line-height: 1.5;
-        }
-
-        .container {
-            max-width: 900px;
-            margin: 20px auto;
-            padding: 0 15px;
-        }
-
-        /* COMPACT HERO & SEARCH SECTION */
-        .compact-hero {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-            color: var(--white);
-            padding: 20px 20px 40px;
-            border-bottom: 4px solid var(--accent);
-            position: relative;
-            margin-bottom: 30px;
-        }
-
-        .compact-hero-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            max-width: 1000px;
-            margin: 0 auto 30px;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .compact-logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--white);
-            font-weight: 800;
-            font-size: 1.2rem;
-            letter-spacing: -0.5px;
-        }
-
-        .compact-logo img {
-            height: 40px;
-            width: auto;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-        }
-
-        .compact-search-container {
-            position: relative;
-            flex-grow: 1;
-            max-width: 500px;
-            z-index: 50;
-        }
-
-        .compact-search-input {
-            width: 100%;
-            padding: 12px 20px;
-            border-radius: 50px;
-            border: none;
-            font-size: 1rem;
-            font-family: inherit;
-            background: rgba(255, 255, 255, 0.1);
-            color: var(--white);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            transition: all 0.2s;
-        }
-
-        .compact-search-input::placeholder {
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        .compact-search-input:focus {
-            outline: none;
-            background: var(--white);
-            color: var(--text-main);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(227, 24, 55, 0.3);
-        }
-
-        .compact-hero-bottom {
-            max-width: 1000px;
-            margin: 0 auto;
-            text-align: center;
-        }
-
-        .compact-hero-bottom h1 {
-            font-size: 2.2rem;
-            font-weight: 800;
-            margin: 0;
-            letter-spacing: -0.5px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-            color: var(--white);
-        }
-
-        .compact-hero-bottom .tags-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            justify-content: center;
-            margin-top: 15px;
-        }
-
-        .tag {
-            background: rgba(255, 255, 255, 0.1);
-            color: var(--white);
-            padding: 5px 12px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 600;
-        }
-
-        /* SEARCH RESULTS BOX */
-        .search-results {
-            position: absolute;
-            top: calc(100% + 10px);
-            left: 0;
-            right: 0;
-            background: var(--white);
-            border-radius: 16px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-            max-height: 400px;
-            overflow-y: auto;
-            display: none;
-            text-align: left;
-            border: 1px solid var(--border);
-        }
-
-        .search-results.active {
-            display: block;
-        }
-
-        .search-item {
-            padding: 15px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            text-decoration: none;
-            color: var(--text-main);
-            border-bottom: 1px solid var(--border);
-            transition: background 0.2s;
-        }
-
-        .search-item:last-child {
-            border-bottom: none;
-        }
-
-        .search-item:hover {
-            background: #f1f5f9;
-        }
-
-        .search-item-title {
-            font-weight: 700;
-            font-size: 1.1rem;
-        }
-
-        .search-item-meta {
-            font-size: 0.85rem;
-            color: var(--text-light);
-            background: var(--bg);
-            padding: 4px 10px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-        }
-
-        .league-participation {
-            display: flex;
-            flex-direction: column;
-            gap: 40px;
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .participation-card {
-            background: var(--card-bg);
-            border: none;
-            border-radius: 16px;
-            padding: 40px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); /* Tonal lift */
-            transition: all 0.2s ease;
-            position: relative;
-            overflow: hidden;
-            text-align: left;
-        }
-
-        .participation-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-        }
-
-        .participation-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 6px;
-            background: var(--primary);
-        }
-
-        .participation-league {
-            font-size: 2.2rem;
-            font-weight: 900;
-            color: var(--primary);
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            letter-spacing: -0.02em;
-        }
-
-        .participation-league a {
-            color: inherit;
-            text-decoration: none;
-        }
-
-        .participation-league a:hover {
-            text-decoration: underline;
-        }
-
-        .participation-division {
-            font-size: 1.15rem;
-            color: var(--text-light);
-            margin-bottom: 40px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .participation-division a {
-            color: var(--accent);
-            text-decoration: none;
-        }
-
-        .participation-division a:hover {
-            text-decoration: underline;
-        }
-
-        .btn {
-            display: block;
-            width: 100%;
-            text-align: center;
-            padding: 20px 24px;
-            background: var(--accent);
-            color: white;
-            text-decoration: none;
-            border-radius: 8px;
-            font-size: 1.15rem;
-            font-weight: 800;
-            transition: background 0.2s, transform 0.2s;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .btn:hover {
-            background: var(--primary);
-            transform: translateY(-2px);
-        }
-
-        footer {
-            text-align: center;
-            margin-top: 80px;
-            padding: 60px 20px;
-            background: var(--primary);
-            color: #cbd5e1;
-            font-size: 0.9rem;
-        }
-
-        .breadcrumb {
-            margin-bottom: 20px;
-            font-size: 0.9rem;
-            color: var(--text-light);
-        }
-        .breadcrumb ol {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            flex-wrap: wrap;
-        }
-        .breadcrumb li {
-            display: flex;
-            align-items: center;
-        }
-        .breadcrumb li:not(:last-child)::after {
-            content: "›";
-            margin: 0 8px;
-            color: #94a3b8;
-        }
-        .breadcrumb a {
-            color: var(--primary);
-            text-decoration: none;
-            font-weight: 500;
-        }
-        .breadcrumb a:hover {
-            text-decoration: underline;
-        }
-
-        .intro-text {
-            max-width: 800px;
-            margin: 0 auto 40px auto;
-            color: var(--text-light);
-            font-size: 1.1rem;
-            line-height: 1.6;
-        }
-
-        .section-title {
-            text-align: center;
-            color: var(--primary);
-            font-size: 1.5rem;
-            margin-bottom: 20px;
-        }
-    </style>
-
 </head>
 
 <body>
+    <%
+        const escapeHtmlFn = typeof escapeHtml === 'function'
+            ? escapeHtml
+            : (s) => String(s || '');
+        const uniqueLeagues = [];
+        const seenLeagues = new Set();
+        const uniqueDivs = [];
+        const seenDivs = new Set();
+        teamRows.forEach(function(r) {
+            if (r.LEAGUE && r.LEAGUE !== 'Tournament Play Only' && !seenLeagues.has(r.LEAGUE)) {
+                seenLeagues.add(r.LEAGUE);
+                uniqueLeagues.push(r.LEAGUE);
+            }
+            if (r.DIVISION && !seenDivs.has(r.DIVISION)) {
+                seenDivs.add(r.DIVISION);
+                uniqueDivs.push(r.DIVISION);
+            }
+        });
 
-    <header class="compact-hero">
-        <div class="compact-hero-top">
-            <a href="/" class="compact-logo">
-                <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
-                <span>cincinnati.soccer</span>
-            </a>
-            <div class="compact-search-container">
-                <input type="search" id="global-search" class="compact-search-input" placeholder="Search for a team, club, or division..." autocomplete="off">
-                <div id="search-results" class="search-results"></div>
-            </div>
-        </div>
-        <div class="compact-hero-bottom">
-            <h1><%= teamName %></h1>
-            <div class="tags-row">
-                <% if (teamRows.length > 0 && teamRows[0].DIVISION) { 
-                    const divInfo = normalizeDivision(teamRows[0].DIVISION);
-                    const ageUrl = makeAgePath(divInfo.label);
-                %>
-                    <% if (ageUrl) { %>
-                        <a href="<%= ageUrl %>" class="tag division-tag"><span aria-hidden="true">📅</span> <%= divInfo.label %></a>
-                    <% } else { %>
-                        <span class="tag division-tag"><span aria-hidden="true">📅</span> <%= divInfo.label %></span>
-                    <% } %>
-                <% } %>
-                
-                <% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>
-                    <a href="<%= makePagePath(teamRows[0].CLUB, 'club-') %>" class="tag club-tag"><span aria-hidden="true">⚽</span> <%= teamRows[0].CLUB %></a>
-                <% } else if (teamRows.length > 0 && teamRows[0].CLUB) { %>
-                    <span class="tag"><span aria-hidden="true">⚽</span> <%= teamRows[0].CLUB %></span>
-                <% } %>
-                
-                <% if (teamRows.length > 0 && teamRows[0].LEAGUE && teamRows[0].LEAGUE !== 'Tournament Play Only') { 
-                    const leagueUrl = makePagePath(teamRows[0].LEAGUE, 'league-');
-                %>
-                    <a href="<%= leagueUrl %>" class="tag league-tag"><span aria-hidden="true">🏆</span> <%= teamRows[0].LEAGUE %></a>
-                <% } %>
-            </div>
-        </div>
-    </header>
+        let heroPillsHtml = '<div class="tags-row">';
+        if (teamRows.length > 0 && teamRows[0].DIVISION) {
+            const divInfo = normalizeDivision(teamRows[0].DIVISION);
+            const ageUrl = makeAgePath(divInfo.label);
+            if (ageUrl) {
+                heroPillsHtml += `<a href="${escapeHtmlFn(ageUrl)}" class="tag"><span aria-hidden="true">📅</span> ${escapeHtmlFn(divInfo.label)}</a>`;
+            } else {
+                heroPillsHtml += `<span class="tag"><span aria-hidden="true">📅</span> ${escapeHtmlFn(divInfo.label)}</span>`;
+            }
+        }
+        if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') {
+            heroPillsHtml += `<a href="${escapeHtmlFn(makePagePath(teamRows[0].CLUB, 'club-'))}" class="tag"><span aria-hidden="true">⚽</span> ${escapeHtmlFn(teamRows[0].CLUB)}</a>`;
+        } else if (teamRows.length > 0 && teamRows[0].CLUB) {
+            heroPillsHtml += `<span class="tag"><span aria-hidden="true">⚽</span> ${escapeHtmlFn(teamRows[0].CLUB)}</span>`;
+        }
+        uniqueLeagues.forEach(function(lgId) {
+            heroPillsHtml += `<a href="${escapeHtmlFn(makePagePath(lgId, 'league-'))}" class="tag"><span aria-hidden="true">🏆</span> ${escapeHtmlFn(lgId)}</a>`;
+        });
+        heroPillsHtml += '</div>';
+
+        const formatList = (items) => {
+            if (!items || items.length === 0) return '';
+            if (items.length === 1) return items[0];
+            if (items.length === 2) return `${items[0]} and ${items[1]}`;
+            return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+        };
+        const leaguesSummary = formatList(uniqueLeagues);
+        const divsSummary = formatList(uniqueDivs);
+    %>
+    <%- include('partials/header', { heroTitle: teamName, activeNav: '', heroHtml: heroPillsHtml }) %>
 
     <div class="container">
-
-        <main>
-            <nav aria-label="breadcrumb" class="breadcrumb">
+        <main id="main-content">
+            <nav aria-label="Breadcrumb" class="breadcrumb">
                 <ol>
                     <li><a href="/">Home</a></li>
                     <% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>
-                    <li><a href="<%= makePagePath(teamRows[0].CLUB, 'club-') %>"><%= teamRows[0].CLUB %></a></li>
-                    <% } else if (teamRows.length > 0 && teamRows[0].DIVISION) { 
+                        <li><a href="<%= makePagePath(teamRows[0].CLUB, 'club-') %>"><%= teamRows[0].CLUB %></a></li>
+                    <% } else if (teamRows.length > 0 && teamRows[0].DIVISION) {
                         const divInfo = normalizeDivision(teamRows[0].DIVISION);
                         const ageUrl = makeAgePath(divInfo.label);
                     %>
@@ -412,75 +76,72 @@
             </nav>
 
             <p class="intro-text">
-                <strong><%= teamName %></strong> is a competitive youth soccer team based in Cincinnati, OH<% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>, affiliated with <%= teamRows[0].CLUB %><% } %>. For the <%= currentSeason %> season, they are competing <% if (teamRows.length > 0 && teamRows[0].DIVISION) { %>in the <%= teamRows[0].DIVISION %> bracket<% } %><% if (teamRows.length > 0 && teamRows[0].LEAGUE && teamRows[0].LEAGUE !== 'Tournament Play Only') { %> within the <%= teamRows[0].LEAGUE %><% } %><% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %> and participating in <%= tournaments.length %> regional youth tournament<%= tournaments.length > 1 ? 's' : '' %><% } %>.
+                <strong><%= teamName %></strong> is a competitive youth soccer team based in Cincinnati, OH<% if (teamRows.length > 0 && teamRows[0].CLUB && teamRows[0].CLUB !== 'Independent') { %>, affiliated with <%= teamRows[0].CLUB %><% } %>. For the <%= currentSeason %> season, they are competing <% if (divsSummary) { %>in the <%= divsSummary %> bracket<%= uniqueDivs.length > 1 ? 's' : '' %><% } %><% if (leaguesSummary) { %> within <%= leaguesSummary %><% } %><% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %> and participating in <%= tournaments.length %> regional youth tournament<%= tournaments.length > 1 ? 's' : '' %><% } %>.
             </p>
 
             <% const validLeagueRows = teamRows.filter(r => r.LEAGUE && r.LEAGUE !== 'Tournament Play Only'); %>
             <% if (validLeagueRows.length > 0) { %>
-            <h2 class="section-title">League Participation</h2>
-            <div class="league-participation">
-                <% validLeagueRows.forEach(function(row) { 
-                    const divInfo = normalizeDivision(row.DIVISION);
-                    const ageUrl = makeAgePath(divInfo.label);
-                    const leagueUrl = makePagePath(row.LEAGUE, 'league-');
-                    const safeScheduleUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(row.SCHEDULE_LINK) : '';
-                    
-                    const leagueConfig = leaguesConfig.find(l => l.id === row.LEAGUE);
-                    const fullLeagueName = leagueConfig ? leagueConfig.name : row.LEAGUE;
-                %>
-                <div class="participation-card">
-                    <div class="participation-league">
-                        <span aria-hidden="true">🏆</span> <a href="<%= leagueUrl %>"><%= fullLeagueName %></a>
-                    </div>
-                    <div class="participation-division">
-                        <span aria-hidden="true">📅</span> 
-                        <% if (ageUrl) { %>
-                            <a href="<%= ageUrl %>"><%= row.DIVISION %></a>
-                        <% } else { %>
-                            <span><%= row.DIVISION %></span>
+                <h2 class="section-title">League Participation</h2>
+                <div class="league-participation">
+                    <% validLeagueRows.forEach(function(row) {
+                        const divInfo = normalizeDivision(row.DIVISION);
+                        const ageUrl = makeAgePath(divInfo.label);
+                        const leagueUrl = makePagePath(row.LEAGUE, 'league-');
+                        const safeScheduleUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(row.SCHEDULE_LINK) : '';
+                        const leagueConfig = leaguesConfig.find(l => l.id === row.LEAGUE);
+                        const fullLeagueName = leagueConfig ? leagueConfig.name : row.LEAGUE;
+                    %>
+                    <div class="participation-card">
+                        <div class="participation-league">
+                            <span aria-hidden="true">🏆</span> <a href="<%= leagueUrl %>"><%= fullLeagueName %></a>
+                        </div>
+                        <div class="participation-division">
+                            <span aria-hidden="true">📅</span>
+                            <% if (ageUrl) { %>
+                                <a href="<%= ageUrl %>"><%= row.DIVISION %></a>
+                            <% } else { %>
+                                <span><%= row.DIVISION %></span>
+                            <% } %>
+                        </div>
+                        <% if (safeScheduleUrl) { %>
+                            <div>
+                                <a href="<%= safeScheduleUrl %>" class="btn" target="_blank" rel="noopener noreferrer">View Schedule &amp; Standings ➜</a>
+                            </div>
                         <% } %>
                     </div>
-                    <% if (safeScheduleUrl) { %>
-                    <div style="margin-top: 25px;">
-                        <a href="<%= safeScheduleUrl %>" class="btn" target="_blank" rel="noopener noreferrer">View Schedule &amp; Standings ➜</a>
-                    </div>
-                    <% } %>
+                    <% }); %>
                 </div>
-                <% }); %>
-            </div>
             <% } %>
 
             <% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %>
-            <h2 class="section-title" style="margin-top: <% if (validLeagueRows.length > 0) { %>50px<% } else { %>10px<% } %>;">Tournament Participation</h2>
-            <div class="league-participation">
-                <% tournaments.forEach(function(t) { 
-                    const tournamentUrl = `/tournament-${t.id}`;
-                    const safeTourneySchedule = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.scheduleLink) : '';
-                %>
-                <div class="participation-card">
-                    <div class="participation-league">
-                        <span aria-hidden="true">⚽</span> <a href="<%= tournamentUrl %>"><%= t.name %></a>
+                <h2 class="section-title<%= validLeagueRows.length > 0 ? ' section-title--spaced' : '' %>">Tournament Participation</h2>
+                <div class="league-participation">
+                    <% tournaments.forEach(function(t) {
+                        const tournamentUrl = `/tournament-${t.id}`;
+                        const safeTourneySchedule = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.scheduleLink) : '';
+                        const formattedDiv = typeof formatDivisionLabel === 'function' ? formatDivisionLabel(t.division) : t.division;
+                    %>
+                    <div class="participation-card">
+                        <div class="participation-league">
+                            <span aria-hidden="true">⚽</span> <a href="<%= tournamentUrl %>"><%= t.name %></a>
+                        </div>
+                        <div class="participation-division">
+                            <span aria-hidden="true">📅</span> <%= formattedDiv %><% if (t.dates) { %> • <span><%= t.dates %></span><% } %>
+                        </div>
+                        <div class="participation-actions">
+                            <% if (safeTourneySchedule) { %>
+                                <a href="<%= safeTourneySchedule %>" class="btn" target="_blank" rel="noopener noreferrer">View Tournament Schedule ➜</a>
+                            <% } %>
+                            <a href="<%= tournamentUrl %>" class="btn btn--outline">Tournament Details ➜</a>
+                        </div>
                     </div>
-                    <div class="participation-division" style="margin-bottom: 20px;">
-                        <span aria-hidden="true">📅</span> <%= t.division %><% if (t.dates) { %> • <span><%= t.dates %></span><% } %>
-                    </div>
-                    <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-top: 20px;">
-                        <% if (safeTourneySchedule) { %>
-                            <a href="<%= safeTourneySchedule %>" class="btn" target="_blank" rel="noopener noreferrer" style="flex: 1; min-width: 220px;">View Tournament Schedule ➜</a>
-                        <% } %>
-                        <a href="<%= tournamentUrl %>" class="btn" style="flex: 1; min-width: 220px; background: var(--primary);">Tournament Details ➜</a>
-                    </div>
+                    <% }); %>
                 </div>
-                <% }); %>
-            </div>
             <% } %>
-
         </main>
-
     </div>
 
     <%- include('partials/footer') %>
-
     <%- include('partials/search-script') %>
 </body>
 </html>

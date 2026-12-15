@@ -55,7 +55,7 @@ module.exports = [
             { name: 'Elizabethtown Sports Park', city: 'Elizabethtown, KY' }
         ],
         ageGroups: ['U9', 'U10', 'U11', 'U12', 'U13', 'U14'],
-        about: `The 2026 Community Kickoff is an annual tournament hosted by Cincy SC, providing competitive match play for developmental and premier youth squads preparing for their fall league campaigns`
+        about: `The 2026 Community Kickoff is an annual tournament hosted by Cincy SC, providing competitive match play for developmental and premier youth squads preparing for their fall league campaigns.`
     },
     {
         id: 'queen-city-fall-classic-2026',

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <%- include('partials/head') %>
+</head>
+
+<body>
+    <%- include('partials/header', { heroTitle: '404 — Page Not Found', activeNav: '' }) %>
+
+    <main id="main-content">
+        <div class="container">
+            <section class="not-found-card" aria-labelledby="not-found-heading">
+                <h2 id="not-found-heading">Whistle blown — this page is out of bounds.</h2>
+                <p>
+                    That link may belong to an archived roster or a previous seasonal division.
+                    This directory currently indexes the <strong><%= currentSeason %></strong> season — use the search bar above or jump to a main directory below.
+                </p>
+
+                <div class="not-found-links">
+                    <a href="/clubs" class="dir-link">Browse by Club</a>
+                    <a href="/ages" class="dir-link">Browse by Age Division</a>
+                    <a href="/leagues" class="dir-link">Browse by League</a>
+                    <a href="/tournaments" class="dir-link">Browse Tournaments</a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <%- include('partials/footer') %>
+    <%- include('partials/search-script') %>
+</body>
+</html>
