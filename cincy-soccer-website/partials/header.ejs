@@ -1,13 +1,38 @@
-<a href="#main-content" class="skip-link">Skip to main content</a>
+<a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 <header class="compact-hero">
     <div class="compact-hero-top">
-        <a href="/" class="compact-logo" aria-label="Cincinnati Soccer Dashboard Home">
-            <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40">
+        <a href="/" class="compact-logo">
+            <img src="/assets/logo.webp" alt="Cincinnati Soccer Logo" width="40" height="40" fetchpriority="high">
             <span>cincinnati.soccer</span>
         </a>
-        <div class="compact-search-container" role="search">
-            <input type="text" id="searchInput" class="compact-search-input" placeholder="Search teams, clubs, divisions..." aria-label="Search teams, clubs, divisions" autocomplete="off">
-            <div id="searchResults" class="search-results-dropdown" role="region" aria-live="polite"></div>
+        <nav class="compact-nav" aria-label="Primary">
+            <a href="/clubs"<% if (typeof activeNav !== 'undefined' && activeNav === 'clubs') { %> aria-current="page"<% } %>>Clubs</a>
+            <a href="/ages"<% if (typeof activeNav !== 'undefined' && activeNav === 'ages') { %> aria-current="page"<% } %>>Age Divisions</a>
+            <a href="/leagues"<% if (typeof activeNav !== 'undefined' && activeNav === 'leagues') { %> aria-current="page"<% } %>>Leagues</a>
+            <a href="/tournaments"<% if (typeof activeNav !== 'undefined' && activeNav === 'tournaments') { %> aria-current="page"<% } %>>Tournaments</a>
+        </nav>
+        <div class="compact-search-container">
+            <label for="global-search" class="visually-hidden">Search teams, clubs, leagues, or divisions</label>
+            <input
+                type="search"
+                id="global-search"
+                class="compact-search-input"
+                placeholder="Search teams, clubs, or divisions..."
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="search-results"
+                aria-haspopup="listbox"
+            >
+            <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+            <div id="search-status" class="visually-hidden" aria-live="polite"></div>
         </div>
+    </div>
+    <div class="compact-hero-bottom">
+        <h1><%= heroTitle %></h1>
+        <% if (typeof heroHtml !== 'undefined' && heroHtml) { %>
+            <%- heroHtml %>
+        <% } %>
     </div>
 </header>

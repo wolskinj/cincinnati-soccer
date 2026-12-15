@@ -19,7 +19,7 @@ module.exports = [
     },
     {
         id: 'OSSL',
-        name: 'Ohio State Soccer League',
+        name: 'Ohio Soccer State League',
         season: CONFIG.currentSeason,
         url: 'https://system.gotsport.com/org_event/events/55610',
         website: 'https://ohio-soccer.org/state-league/',

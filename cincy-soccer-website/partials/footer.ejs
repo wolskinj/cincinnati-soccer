@@ -2,17 +2,16 @@
     <p>Updated for the <%= typeof currentSeason !== 'undefined' ? currentSeason : 'Fall 2026' %> season. Not affiliated with CPL, BPYSL, OSSL, or individual tournament organizers.<br>
         Built by parents and players for parents and players. <strong>Last verified: <%= typeof lastUpdated !== 'undefined' ? lastUpdated : '' %></strong>
     </p>
-    <nav aria-label="Footer Navigation" style="margin-top: 15px; font-size: 0.9rem;">
-        <a href="/" style="color: inherit; text-decoration: underline;">Home</a> | 
-        <a href="/clubs" style="color: inherit; text-decoration: underline;">Clubs</a> | 
-        <a href="/ages" style="color: inherit; text-decoration: underline;">Age Divisions</a> | 
-        <a href="/leagues" style="color: inherit; text-decoration: underline;">Leagues</a> | 
-        <a href="/tournaments" style="color: inherit; text-decoration: underline;">Tournaments</a> | 
-        <a href="/privacy-policy" style="color: inherit; text-decoration: underline;">Privacy Policy</a> | 
-        <a href="/cookie-policy" style="color: inherit; text-decoration: underline;">Cookie Policy</a>
+    <nav class="footer-nav" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/clubs">Clubs</a>
+        <a href="/ages">Age Divisions</a>
+        <a href="/leagues">Leagues</a>
+        <a href="/tournaments">Tournaments</a>
+        <a href="/privacy-policy">Privacy Policy</a>
+        <a href="/cookie-policy">Cookie Policy</a>
     </nav>
-    <p style="margin-top: 12px; font-size: 0.8rem; opacity: 0.85;">
-        <a href="https://cincinnati.soccer" style="color: inherit; text-decoration: underline;">cincinnati.soccer</a> &copy; <%= new Date().getFullYear() %> is licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" style="color: inherit; text-decoration: underline;">CC BY-NC-ND 4.0</a>
+    <p class="footer-license">
+        <a href="https://cincinnati.soccer">cincinnati.soccer</a> &copy; <%= typeof currentYear !== 'undefined' ? currentYear : new Date().getFullYear() %> is licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>
     </p>
 </footer>
-

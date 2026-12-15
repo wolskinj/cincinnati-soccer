@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const ejs = require('ejs');
 
-const { sanitizeExternalUrl, safeJsonLd, isSafeSearchUrl, decodeBasicEntities } = require('../securityHelpers');
+const { sanitizeExternalUrl, safeJsonLd, isSafeSearchUrl, decodeBasicEntities, escapeHtml } = require('../securityHelpers');
 const { makeSlug, makePagePath, makeAgePath } = require('../urlHelpers');
+const { formatDivisionLabel, parseVenueAddress, isPastTournament } = require('../displayHelpers');
 
 test('sanitizeExternalUrl accepts http/https and rejects dangerous schemes', () => {
     assert.equal(sanitizeExternalUrl(' https://example.com/path?a=1 '), 'https://example.com/path?a=1');
@@ -48,6 +49,10 @@ test('decodeBasicEntities decodes standard HTML entities accurately', () => {
     assert.equal(decodeBasicEntities('Lord&#39;s Gym &amp; &quot;Friends&quot;'), 'Lord\'s Gym & "Friends"');
 });
 
+test('escapeHtml escapes HTML special characters safely', () => {
+    assert.equal(escapeHtml('<script>"Lord\'s & Co"</script>'), '&lt;script&gt;&quot;Lord&#39;s &amp; Co&quot;&lt;/script&gt;');
+});
+
 test('EJS head, template, team_template, and tournament_template escape adversarial inputs and fail closed on unsafe URLs', async () => {
     const headPath = path.join(__dirname, '../partials/head.ejs');
     const renderedHead = await ejs.renderFile(headPath, {
@@ -79,8 +84,27 @@ test('EJS head, template, team_template, and tournament_template escape adversar
             hostClub: 'Host FC',
             url: 'javascript:alert(1)',
             website: 'javascript:alert(2)',
-            venues: [{ name: 'Park', city: 'Cincinnati, OH' }]
+            venues: [{ name: 'Park', city: 'Elizabethtown, KY' }]
         },
+        domain: 'https://cincinnati.soccer',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        makePagePath,
+        parseVenueAddress,
+        isPastTournament,
+        safeJsonLd,
+        sanitizeExternalUrl
+    });
+    assert.doesNotMatch(renderedSportsEventHead, /javascript:alert/i);
+    assert.doesNotMatch(renderedSportsEventHead, /tournaments\.html/);
+    assert.match(renderedSportsEventHead, /"addressRegion": "KY"/);
+    assert.doesNotMatch(renderedSportsEventHead, /FAQPage/);
+
+    const renderedHomeHead = await ejs.renderFile(headPath, {
+        title: 'Cincinnati Youth Soccer Directory',
+        description: 'Home desc',
+        canonicalUrl: 'https://cincinnati.soccer/',
+        type: 'website',
         domain: 'https://cincinnati.soccer',
         isoDate: '2026-12-14T00:00:00.000Z',
         currentSeason: 'Spring 2027',
@@ -88,8 +112,8 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         safeJsonLd,
         sanitizeExternalUrl
     });
-    assert.doesNotMatch(renderedSportsEventHead, /javascript:alert/i);
-    assert.doesNotMatch(renderedSportsEventHead, /tournaments\.html/);
+    assert.doesNotMatch(renderedHomeHead, /FAQPage/);
+    assert.match(renderedHomeHead, /\/assets\/site\.css/);
 
     const tplPath = path.join(__dirname, '../template.ejs');
     const renderedTpl = await ejs.renderFile(tplPath, {
@@ -120,6 +144,7 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U11', label: 'Boys U11' }),
         sanitizeExternalUrl,
+        escapeHtml,
         safeJsonLd
     });
 
@@ -163,12 +188,17 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeAgePath,
         makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
+        formatDivisionLabel,
         leaguesConfig: [{ id: 'CPL', name: 'Cardinal Premier League' }],
         sanitizeExternalUrl,
+        escapeHtml,
         safeJsonLd
     });
     assert.doesNotMatch(renderedTeamTpl, /javascript:alert/i);
     assert.doesNotMatch(renderedTeamTpl, /data:text\/html/i);
+    assert.doesNotMatch(renderedTeamTpl, /<style\b/i);
+    assert.doesNotMatch(renderedTeamTpl, /\bonkeyup=/i);
+    assert.match(renderedTeamTpl, /\/assets\/site\.js/);
     assert.match(renderedTeamTpl, /Spring &lt;Cup&gt;/);
     assert.match(renderedTeamTpl, /href="\/club-lord-s-gym"/);
     assert.match(renderedTeamTpl, /href="\/boys-u10"/);
@@ -187,6 +217,8 @@ test('EJS head, template, team_template, and tournament_template escape adversar
             id: 'spring-cup',
             name: 'Spring "Cup"',
             dates: 'May 1-3',
+            startDate: '2027-05-01',
+            endDate: '2027-05-03',
             hostClub: 'Host FC',
             url: 'javascript:alert(3)',
             website: 'vbscript:msgbox(1)',
@@ -202,12 +234,42 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeAgePath,
         makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
+        formatDivisionLabel,
+        parseVenueAddress,
+        isPastTournament,
         sanitizeExternalUrl,
+        escapeHtml,
         safeJsonLd
     });
     assert.doesNotMatch(renderedTournTpl, /javascript:alert/i);
     assert.doesNotMatch(renderedTournTpl, /vbscript:msgbox/i);
     assert.doesNotMatch(renderedTournTpl, /<script>x\(\)<\/script>/i);
+    assert.doesNotMatch(renderedTournTpl, /<style\b/i);
     assert.match(renderedTournTpl, /href="\/team-team-x"/);
     assert.match(renderedTournTpl, /href="\/club-club-y"/);
+
+    const notFoundTplPath = path.join(__dirname, '../404_template.ejs');
+    const renderedNotFound = await ejs.renderFile(notFoundTplPath, {
+        title: 'Page Not Found',
+        description: 'Missing page desc',
+        canonicalUrl: 'https://cincinnati.soccer/404',
+        type: 'notfound',
+        noAds: true,
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 14, 2026',
+        isoDate: '2026-12-14T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        currentYear: 2026,
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        sanitizeExternalUrl,
+        safeJsonLd
+    });
+    assert.doesNotMatch(renderedNotFound, /adsbygoogle\.js|ca-pub-/);
+    assert.doesNotMatch(renderedNotFound, /BreadcrumbList/);
+    assert.doesNotMatch(renderedNotFound, /<style\b/i);
+    assert.doesNotMatch(renderedNotFound, /\bonkeyup=/i);
+    assert.match(renderedNotFound, /\/assets\/site\.css/);
+    assert.match(renderedNotFound, /\/assets\/site\.js/);
 });
