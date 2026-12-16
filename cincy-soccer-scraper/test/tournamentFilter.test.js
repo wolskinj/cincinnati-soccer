@@ -1,3 +1,7 @@
+/**
+ * Unit tests for `tournamentFilter.js` CLI argument parsing, asserting dynamically against `TOURNAMENTS.length`
+ * and using an isolated `SAMPLE_TOURNAMENTS` fixture so seasonal tournament edits do not break assertions.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseTournamentArgs } = require('../tournamentFilter.js');

@@ -1,3 +1,9 @@
+<%#
+    Shared subpage header partial (hero banner + nav + `#global-search` ARIA combobox).
+    Locals: `heroTitle` (required, escaped), `heroHtml` (optional RAW HTML), `activeNav` (`'clubs'|'ages'|'leagues'|'tournaments'`).
+    SECURITY: `heroHtml` is rendered unescaped (raw EJS output); callers MUST pre-escape all interpolated
+    data via a fail-closed `escapeHtmlFn` and validate external URLs via `sanitizeExternalUrl`.
+%>
 <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 <header class="compact-hero">
     <div class="compact-hero-top">
@@ -31,6 +37,7 @@
     </div>
     <div class="compact-hero-bottom">
         <h1><%= heroTitle %></h1>
+        <%# Security contract: `heroHtml` must already be pre-escaped by caller templates before unescaped render. %>
         <% if (typeof heroHtml !== 'undefined' && heroHtml) { %>
             <%- heroHtml %>
         <% } %>

@@ -1,25 +1,11 @@
 /**
- * Exposure Events Platform Adapter for Tournaments
+ * Exposure Events Platform Adapter for Tournaments.
+ * Contract: `discoverDivisions(page, tournament, { headed })` and `extractTeamsFromDivision(page, divisionName, tournamentId)`.
+ * Unlike GotSport and TourneyCentral, `discoverDivisions` navigates directly to `${baseUrl}/teams` with
+ * fail-closed CAPTCHA checks; helper functions run inline inside `page.evaluate()` browser context.
  */
 
 const { assertNotCaptchaBlocked, isHeadedMode } = require('../pipelineSafety');
-
-function cleanDivisionName(raw) {
-    if (!raw) return '';
-    return raw
-        .replace(/\(\s*\d+\s*\/\s*\d+\s*teams\s*\)/i, '')
-        .replace(/\(\s*\d+\s*teams\s*\)/i, '')
-        .trim();
-}
-
-function isDivisionHeading(text) {
-    if (!text) return false;
-    const t = text.trim();
-    if (/^(MESSAGES|DESCRIPTION|GENERAL INFORMATION|REGISTRATION|LOCATION|CONTACT|SOCIAL|DOCUMENTS|VENUES|SCHEDULE|TEAMS|INFO|ATTACHMENT)/i.test(t)) {
-        return false;
-    }
-    return /\b(GIRLS|BOYS|U\d+|B\d+|G\d+|COED|VARSITY|HIGH SCHOOL)\b/i.test(t) || /\(\s*\d+\s*\/\s*\d+\s*teams\s*\)/i.test(t);
-}
 
 async function discoverDivisions(page, tournament, options = {}) {
     const headed = options.headed ?? isHeadedMode();
@@ -96,6 +82,10 @@ async function discoverDivisions(page, tournament, options = {}) {
     return divisions;
 }
 
+/**
+ * Extracts teams for a division from Exposure's shared single-page `/teams` layout by matching
+ * normalized `h2`/`h3` headings and reading sibling card links from `h.parentElement`.
+ */
 async function extractTeamsFromDivision(page, divisionName, tournamentId) {
     return await page.evaluate((targetDiv, currentTournament) => {
         const uniqueTeams = new Map();

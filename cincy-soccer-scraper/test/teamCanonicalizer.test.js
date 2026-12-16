@@ -1,3 +1,6 @@
+/**
+ * Unit tests for shared `../data/teamCanonicalizer.js` helpers (hosted here because `data/` has no standalone test runner).
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

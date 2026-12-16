@@ -1,3 +1,8 @@
+/*
+ * Shared stylesheet for cincinnati.soccer (hashed as `/assets/site.css?v=<hash>` in `build.js`):
+ * Design tokens, layout & hub grids, team/club/tournament cards, responsive breakpoints,
+ * zero-CLS AdSense slot sizing, and mobile bottom anchor clearance.
+ */
 :root {
     --primary: #002147;
     --primary-dark: #001F3F;
@@ -1287,16 +1292,6 @@ a.dir-link:hover {
     max-width: 580px;
 }
 
-.not-found-search {
-    margin: 0 auto 28px;
-    max-width: 560px;
-}
-
-.not-found-search .search-input {
-    border: 2px solid var(--border);
-    box-shadow: var(--shadow);
-}
-
 .not-found-links {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1393,7 +1388,6 @@ footer a:hover {
         max-width: 100%;
     }
 
-    .directory-section,
     .participation-card,
     .tournament-card,
     .division-card,
@@ -1445,6 +1439,7 @@ footer a:hover {
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: hidden;
+    /* Lock layout/style geometry to fixed container/unit dimensions so unfilled or slow ads keep CLS = 0.000 */
     contain: layout style;
     display: flex;
     align-items: center;
@@ -1481,6 +1476,7 @@ footer a:hover {
     }
 }
 
+/* Keep desktop leaderboards at >= 850px so 728px creatives never clip inside padded tablet containers (team-primary uses 768px) */
 @media (min-width: 850px) {
     .ad-slot--home-footer .ad-slot__frame,
     .ad-slot--list-mid .ad-slot__frame,
@@ -1493,6 +1489,7 @@ footer a:hover {
     }
 }
 
+/* Keep unfilled ad slots in layout flow (`visibility: hidden`, not `display: none`) to avoid reverse layout shifts */
 .ad-slot:has(.adsbygoogle[data-ad-status="unfilled"]) .ad-slot__label {
     visibility: hidden;
 }
@@ -1502,6 +1499,7 @@ footer a:hover {
     border-color: transparent;
 }
 
+/* Reserve 110px bottom clearance on mobile for AdSense `data-overlays="bottom"` anchor ads */
 @media (max-width: 767px) {
     html {
         scroll-padding-bottom: 110px;

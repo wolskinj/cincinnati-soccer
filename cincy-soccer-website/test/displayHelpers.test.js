@@ -1,3 +1,7 @@
+/**
+ * Unit tests for `../displayHelpers.js`: numeric age sorting, concatenated flight formatting,
+ * venue `"City, ST"` parsing, and local-date `isPastTournament` checks.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

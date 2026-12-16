@@ -1,3 +1,8 @@
+/**
+ * League Pipeline Step 1: Scouts division links from GotSport events in `data/leagues.js`.
+ * Output: `data/scraped_divisions.csv` (written atomically on success; fail-closed on CAPTCHA).
+ * CLI / Env: supports `--headed`, `HEADLESS=false`, `HEADED=true`, `PUPPETEER_NO_SANDBOX=true`.
+ */
 const path = require('path');
 const {
     isHeadedMode,

@@ -1,3 +1,8 @@
+/**
+ * League Pipeline Step 3: Enriches unmapped teams from `data/all_teams.csv` and `data/all_tournament_teams.csv`
+ * using `cincy-soccer-scraper/club_mappings.json` context and Gemini `responseSchema` structured output.
+ * Output: incrementally updates `data/ai_team_mappings.json` per batch (no-ops cleanly if `GEMINI_API_KEY` is unset).
+ */
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -173,7 +178,7 @@ ${JSON.stringify(batch)}
                 
                 if (isRetryable && retries < 5) {
                     const waitTime = error.status === 503 || (error.message && error.message.includes('503')) ? 5000 : 15000;
-                    console.warn(`⚠️ Temporary error on batch ${batchNum} (${error.status || '503'}). Pausing for ${waitTime / 1000}s before retry ${retries}/5...`);
+                    console.warn(`⚠️ Temporary error on batch ${batchNum} (${error.status || 'rate-limit/transient'}). Pausing for ${waitTime / 1000}s before retry ${retries}/4...`);
                     await new Promise(r => setTimeout(r, waitTime));
                 } else {
                     throw new Error(`AI mapping failed on batch ${batchNum}: ${error.message || error}`);

@@ -1,3 +1,6 @@
+/**
+ * Unit tests for `browserHelper.js` Chrome OS sandbox default and `PUPPETEER_NO_SANDBOX=true` opt-in.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { getPuppeteerLaunchArgs } = require('../browserHelper.js');

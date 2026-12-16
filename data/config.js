@@ -1,3 +1,10 @@
+/**
+ * Global season and Google AdSense configuration for cincinnati.soccer.
+ *
+ * - `currentSeason`: Interpolated into league descriptions, page metadata, and titles.
+ * - `adsense.client` / `adsense.slots`: Consumed by `partials/head.ejs` and
+ *   `partials/ad-slot.ejs`, and validated by `cincy-soccer-website/validate.js`.
+ */
 module.exports = {
     currentSeason: 'Fall 2026',
     adsense: {

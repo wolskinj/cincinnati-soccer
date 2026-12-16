@@ -1,3 +1,8 @@
+/**
+ * Tournament Pipeline Step 2: Extracts raw tournament teams from `data/scraped_tournament_divisions.csv` via platform adapters.
+ * Output: incrementally merges target events into `data/all_tournament_teams.csv` while preserving untouched tournaments.
+ * CLI / Env: `--list`, `--headed` (`HEADLESS=false` / `HEADED=true`), or tournament filters.
+ */
 const fs = require('fs');
 const path = require('path');
 const { launchOptimizedPage, createHeadedSessionProfile, cleanupSessionProfile } = require('./browserHelper');

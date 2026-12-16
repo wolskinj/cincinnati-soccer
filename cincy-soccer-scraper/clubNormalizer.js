@@ -1,6 +1,3 @@
-const path = require('path');
-const fs = require('fs');
-
 /**
  * Normalizes a club name into its core root stem by stripping
  * generic sports/soccer suffixes, organizational qualifiers, and punctuation.
@@ -22,6 +19,7 @@ function getClubStem(name) {
     const noiseWords = [
         'youth soccer association',
         'youth soccer organization',
+        'premier soccer club',
         'youth soccer club',
         'youth soccer',
         'soccer association',
@@ -33,7 +31,6 @@ function getClubStem(name) {
         'football club',
         'futbol club',
         'sports club',
-        'premier soccer club',
         'premier fc',
         'premier sc',
         'premier',
@@ -77,12 +74,12 @@ function pickCanonicalName(variants) {
         if (/\b(Soccer Club|Soccer Association|Youth Athletics|Youth Organization|Athletic Club)\b/i.test(name)) score += 30;
         if (/\b(SC|FC|SA|AC)\b/i.test(name)) score += 20;
         if (/\b(Premier|United|Academy|Alliance)\b/i.test(name)) score += 15;
-        // Penalize over-short names that lack context (e.g., "Oak Hills" vs "Oak Hills Youth Athletics")
+        // Prefer multi-word names over single-word abbreviations (e.g., "Cincinnati United" over "CUP")
         if (name.split(' ').length > 1) score += 10;
         return score;
     };
 
-    return [...variants].sort((a, b) => scoreName(b) - scoreName(a))[0];
+    return [...variants].sort((a, b) => (scoreName(b) - scoreName(a)) || a.localeCompare(b))[0];
 }
 
 /**

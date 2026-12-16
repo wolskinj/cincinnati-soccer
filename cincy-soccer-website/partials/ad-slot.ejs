@@ -1,3 +1,10 @@
+<%#
+    Fixed-dimension zero-CLS AdSense slot partial.
+    Locals: `variant` (required), `slotId` (required), `adsense`, `noAds`, `lazy`, `hideOnFilter`, `gridSpan`.
+    Invariants (enforced by verify_dist_metadata.js & security.test.js):
+    - Omit `data-ad-format`, `data-full-width-responsive`, and inline `adsbygoogle.push()` blocks.
+    - Suppressed cleanly when `noAds` is true or `slotId` is empty; slots are pushed centrally by `assets/site.js`.
+%>
 <%
     const adConfig = typeof adsense !== 'undefined' && adsense ? adsense : null;
     const adClient = (adConfig && adConfig.client) ? adConfig.client : 'ca-pub-7915021068737339';

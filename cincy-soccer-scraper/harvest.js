@@ -1,3 +1,8 @@
+/**
+ * League Pipeline Step 2: Visits each division in `data/scraped_divisions.csv` to harvest raw team rosters.
+ * Output: `data/all_teams.csv` (staged atomically; recycles Chromium every 10 divisions using a shared headed profile).
+ * CLI / Env: supports `--headed`, `HEADLESS=false`, `HEADED=true`, `PUPPETEER_NO_SANDBOX=true`.
+ */
 const path = require('path');
 const { launchOptimizedPage, createHeadedSessionProfile, cleanupSessionProfile } = require('./browserHelper');
 const {

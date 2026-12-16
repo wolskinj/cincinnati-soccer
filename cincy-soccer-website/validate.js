@@ -1,3 +1,9 @@
+/**
+ * Pre-build data integrity and configuration validator (`npm --prefix cincy-soccer-website test`).
+ * Verifies `data/config.js` (season & AdSense slots), `leagues.js`, `tournaments.js`, `clubs.json`
+ * (including club slug collisions), and CSV integrity for `scraped_divisions.csv`, `clean_teams.csv`,
+ * and `clean_tournament_teams.csv`.
+ */
 const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');

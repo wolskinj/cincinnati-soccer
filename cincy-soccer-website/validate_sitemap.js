@@ -1,3 +1,8 @@
+/**
+ * Post-build `dist/sitemap.xml` verification suite.
+ * Ensures every sitemap `<loc>` uses extensionless Pretty URLs on `https://cincinnati.soccer` and resolves
+ * to a real `.html` file inside `dist/`. Self-executes on `require('./validate_sitemap.js')` from `build.js`.
+ */
 const fs = require('fs');
 const path = require('path');
 
