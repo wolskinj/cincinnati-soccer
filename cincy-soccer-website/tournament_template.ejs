@@ -65,7 +65,8 @@
                 <div id="division-filter-empty" class="filter-empty-state" role="status" aria-live="polite" hidden></div>
 
                 <div class="divisions-container" id="divisions-list">
-                    <% divisionsList.forEach(function(div) {
+                    <% const useMidDivAd = divisionsList.length >= 6; %>
+                    <% divisionsList.forEach(function(div, idx) {
                         const displayDivName = typeof formatDivisionLabel === 'function' ? formatDivisionLabel(div.name) : div.name;
                     %>
                     <section class="division-card" data-search="<%= div.name.toLowerCase() %> <%= displayDivName.toLowerCase() %> <%= div.teams.map(t => t.TEAM_NAME + ' ' + (t.CLUB || '')).join(' ').toLowerCase() %>">
@@ -100,8 +101,24 @@
                             <% }); %>
                         </div>
                     </section>
+                    <% if (useMidDivAd && idx === 2) { %>
+                        <%- include('partials/ad-slot', {
+                            variant: 'list-mid',
+                            slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                            lazy: false,
+                            hideOnFilter: true,
+                            gridSpan: false
+                        }) %>
+                    <% } %>
                     <% }); %>
                 </div>
+                <%- include('partials/ad-slot', {
+                    variant: 'list-footer',
+                    slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listFooter : '',
+                    lazy: useMidDivAd,
+                    hideOnFilter: false,
+                    gridSpan: false
+                }) %>
             <% } else { %>
                 <div class="empty-state-card">
                     <% if (isPast) { %>

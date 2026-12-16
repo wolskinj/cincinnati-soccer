@@ -111,6 +111,13 @@
                     </div>
                     <% }); %>
                 </div>
+                <%- include('partials/ad-slot', {
+                    variant: 'team-primary',
+                    slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.teamPrimary : '',
+                    lazy: false,
+                    hideOnFilter: false,
+                    gridSpan: false
+                }) %>
             <% } %>
 
             <% if (typeof tournaments !== 'undefined' && tournaments && tournaments.length > 0) { %>
@@ -137,6 +144,23 @@
                     </div>
                     <% }); %>
                 </div>
+                <% if (validLeagueRows.length === 0) { %>
+                    <%- include('partials/ad-slot', {
+                        variant: 'team-primary',
+                        slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.teamPrimary : '',
+                        lazy: false,
+                        hideOnFilter: false,
+                        gridSpan: false
+                    }) %>
+                <% } %>
+            <% } else if (validLeagueRows.length === 0) { %>
+                <%- include('partials/ad-slot', {
+                    variant: 'team-primary',
+                    slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.teamPrimary : '',
+                    lazy: false,
+                    hideOnFilter: false,
+                    gridSpan: false
+                }) %>
             <% } %>
         </main>
     </div>

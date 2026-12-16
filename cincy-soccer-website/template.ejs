@@ -81,7 +81,8 @@
                     </div>
                 <% } %>
 
-                <% teams.forEach(function(team) {
+                <% const useMidListAd = teams.length >= 10; %>
+                <% teams.forEach(function(team, idx) {
                     const divInfo = normalizeDivision(team.DIVISION);
                     const ageUrl = makeAgePath(divInfo.label);
                     const leagueUrl = makePagePath(team.LEAGUE, 'league-');
@@ -103,8 +104,25 @@
                         </div>
                         <div class="team-division"><%= team.DIVISION %></div>
                     </article>
+                    <% if (useMidListAd && idx === 5) { %>
+                        <%- include('partials/ad-slot', {
+                            variant: 'list-mid',
+                            slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                            lazy: false,
+                            hideOnFilter: true,
+                            gridSpan: true
+                        }) %>
+                    <% } %>
                 <% }); %>
             </div>
+
+            <%- include('partials/ad-slot', {
+                variant: 'list-footer',
+                slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listFooter : '',
+                lazy: useMidListAd,
+                hideOnFilter: false,
+                gridSpan: false
+            }) %>
         </main>
     </div>
 

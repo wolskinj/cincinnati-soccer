@@ -58,12 +58,31 @@ function checkFileMetadata(filePath) {
     }
 
     // Check Google AdSense policy & CSP external asset bans
-    if (NO_ADS_PAGES.has(relPath)) {
-        if (html.includes('adsbygoogle.js') || html.includes('ca-pub-7915021068737339')) {
-            issues.push('Non-content page must not include Google AdSense script');
+    const isNoAdsPage = NO_ADS_PAGES.has(relPath) || (relPath.startsWith('tournament-') && html.includes('empty-state-card'));
+    if (isNoAdsPage) {
+        if (html.includes('adsbygoogle.js') || html.includes('ca-pub-7915021068737339') || html.includes('<ins class="adsbygoogle"')) {
+            issues.push('Ad-free page must not include Google AdSense scripts or slots');
         }
-    } else if (!html.includes('ca-pub-7915021068737339')) {
-        issues.push('Missing Google AdSense client script');
+    } else {
+        if (!html.includes('ca-pub-7915021068737339')) {
+            issues.push('Missing Google AdSense client script');
+        }
+        if (!html.includes('data-overlays="bottom"')) {
+            issues.push('AdSense script missing data-overlays="bottom"');
+        }
+        if (html.includes('rel="preconnect" href="https://pagead2.googlesyndication.com"')) {
+            issues.push('Disallowed AdSense preconnect hint hurting cellular LCP');
+        }
+        if (/adsbygoogle\.push\s*\(/i.test(html)) {
+            issues.push('Inline adsbygoogle.push() script found in HTML (use /assets/site.js)');
+        }
+        if (/\bdata-ad-format=/i.test(html) || /\bdata-full-width-responsive=/i.test(html)) {
+            issues.push('Ad slot must omit data-ad-format and data-full-width-responsive');
+        }
+        const insMatches = html.match(/<ins\s+class="adsbygoogle\b/gi) || [];
+        if (insMatches.length < 1 || insMatches.length > 2) {
+            issues.push(`Expected 1-2 manual AdSense slots, found ${insMatches.length}`);
+        }
     }
 
     if (html.includes('fonts.googleapis.com')) {

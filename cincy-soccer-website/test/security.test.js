@@ -273,3 +273,89 @@ test('EJS head, template, team_template, and tournament_template escape adversar
     assert.match(renderedNotFound, /\/assets\/site\.css/);
     assert.match(renderedNotFound, /\/assets\/site\.js/);
 });
+
+test('ad-slot.ejs, head.ejs, and empty tournament_template enforce fixed-dimension zero-CLS AdSense rules', async () => {
+    const adSlotPath = path.join(__dirname, '../partials/ad-slot.ejs');
+    const renderedSlot = await ejs.renderFile(adSlotPath, {
+        variant: 'list-mid',
+        slotId: '1647826729',
+        lazy: true,
+        hideOnFilter: true,
+        gridSpan: true,
+        adsense: { client: 'ca-pub-7915021068737339' }
+    });
+    assert.match(renderedSlot, /class="ad-slot ad-slot--list-mid ad-slot--grid-span"/);
+    assert.match(renderedSlot, /data-hide-on-filter/);
+    assert.match(renderedSlot, /data-ad-client="ca-pub-7915021068737339"/);
+    assert.match(renderedSlot, /data-ad-slot="1647826729"/);
+    assert.match(renderedSlot, /data-ad-lazy="true"/);
+    assert.doesNotMatch(renderedSlot, /data-ad-format=/i);
+    assert.doesNotMatch(renderedSlot, /data-full-width-responsive=/i);
+    assert.doesNotMatch(renderedSlot, /<script\b/i);
+
+    const suppressedSlot = await ejs.renderFile(adSlotPath, {
+        variant: 'home-footer',
+        slotId: '6389192521',
+        noAds: true,
+        adsense: { client: 'ca-pub-7915021068737339' }
+    });
+    assert.equal(suppressedSlot.trim(), '');
+
+    const missingSlotId = await ejs.renderFile(adSlotPath, {
+        variant: 'home-footer',
+        slotId: ''
+    });
+    assert.equal(missingSlotId.trim(), '');
+
+    const headPath = path.join(__dirname, '../partials/head.ejs');
+    const renderedHead = await ejs.renderFile(headPath, {
+        title: 'Home',
+        description: 'Desc',
+        canonicalUrl: 'https://cincinnati.soccer/',
+        type: 'website',
+        domain: 'https://cincinnati.soccer',
+        isoDate: '2026-12-15T00:00:00.000Z',
+        currentSeason: 'Fall 2026',
+        makePagePath,
+        safeJsonLd,
+        sanitizeExternalUrl
+    });
+    assert.match(renderedHead, /data-overlays="bottom"/);
+    assert.doesNotMatch(renderedHead, /rel="preconnect" href="https:\/\/pagead2\.googlesyndication\.com"/);
+
+    const tournTplPath = path.join(__dirname, '../tournament_template.ejs');
+    const emptyTourn = await ejs.renderFile(tournTplPath, {
+        title: 'Pending Cup',
+        description: 'Desc',
+        canonicalUrl: 'https://cincinnati.soccer/tournament-pending',
+        type: 'tournament',
+        noAds: true,
+        adsense: { client: 'ca-pub-7915021068737339', slots: { listMid: '1647826729', listFooter: '2449947515' } },
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 15, 2026',
+        isoDate: '2026-12-15T00:00:00.000Z',
+        currentSeason: 'Fall 2026',
+        currentYear: 2026,
+        tournament: {
+            id: 'pending-cup',
+            name: 'Pending Cup',
+            dates: 'Oct 10-12',
+            startDate: '2026-10-10',
+            endDate: '2026-10-12',
+            venues: [{ name: 'Park', city: 'Cincinnati, OH' }],
+            about: 'Pending.'
+        },
+        divisionsList: [],
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
+        formatDivisionLabel,
+        parseVenueAddress,
+        isPastTournament,
+        sanitizeExternalUrl,
+        escapeHtml,
+        safeJsonLd
+    });
+    assert.doesNotMatch(emptyTourn, /adsbygoogle\.js|ca-pub-|<ins class="adsbygoogle"/);
+});

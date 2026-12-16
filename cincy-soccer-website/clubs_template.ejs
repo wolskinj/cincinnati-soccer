@@ -19,8 +19,9 @@
 
             <section id="clubs-section" class="directory-section">
                 <h2>Club Directory</h2>
+                <% const useMidClubAd = clubsGroups.length >= 30; %>
                 <div class="link-grid">
-                    <% clubsGroups.forEach(function(c) {
+                    <% clubsGroups.forEach(function(c, idx) {
                         const count = (typeof clubCounts !== 'undefined' && clubCounts[c]) ? clubCounts[c] : 0;
                     %>
                         <a href="<%= makePagePath(c, 'club-') %>" class="dir-link">
@@ -29,9 +30,26 @@
                                 <span class="dir-link-sub"><%= count %> team<%= count === 1 ? '' : 's' %></span>
                             <% } %>
                         </a>
+                        <% if (useMidClubAd && idx === 23) { %>
+                            <%- include('partials/ad-slot', {
+                                variant: 'list-mid',
+                                slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                                lazy: false,
+                                hideOnFilter: false,
+                                gridSpan: true
+                            }) %>
+                        <% } %>
                     <% }); %>
                 </div>
             </section>
+
+            <%- include('partials/ad-slot', {
+                variant: 'list-footer',
+                slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listFooter : '',
+                lazy: useMidClubAd,
+                hideOnFilter: false,
+                gridSpan: false
+            }) %>
         </div>
     </main>
 

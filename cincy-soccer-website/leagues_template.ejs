@@ -30,6 +30,14 @@
                     <% }); %>
                 </div>
             </section>
+
+            <%- include('partials/ad-slot', {
+                variant: 'list-footer',
+                slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listFooter : '',
+                lazy: false,
+                hideOnFilter: false,
+                gridSpan: false
+            }) %>
         </div>
     </main>
 

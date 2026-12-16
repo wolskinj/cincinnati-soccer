@@ -227,6 +227,10 @@
                     if (isMatch) visibleCount++;
                 });
 
+                container.querySelectorAll('[data-hide-on-filter]').forEach((slot) => {
+                    slot.hidden = Boolean(query);
+                });
+
                 if (emptyEl) {
                     if (visibleCount === 0 && items.length > 0) {
                         emptyEl.hidden = false;
@@ -244,8 +248,53 @@
         });
     }
 
+    function initAdSlots() {
+        const slots = document.querySelectorAll('ins.adsbygoogle[data-ad-slot]');
+        if (slots.length === 0) return;
+
+        const pushSlot = (el) => {
+            if (el.dataset.adPushed === 'true') return;
+            el.dataset.adPushed = 'true';
+            try {
+                (window.adsbygoogle = window.adsbygoogle || []).push({});
+            } catch {
+                // Ignore AdSense push errors when blocked or offline
+            }
+        };
+
+        const lazySlots = [];
+        slots.forEach((el) => {
+            if (el.getAttribute('data-ad-lazy') === 'true') {
+                lazySlots.push(el);
+            } else {
+                pushSlot(el);
+            }
+        });
+
+        if (lazySlots.length === 0) return;
+
+        if (typeof IntersectionObserver === 'undefined') {
+            lazySlots.forEach(pushSlot);
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries, obs) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    pushSlot(entry.target);
+                    obs.unobserve(entry.target);
+                });
+            },
+            { rootMargin: '600px 0px' }
+        );
+
+        lazySlots.forEach((el) => observer.observe(el));
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         initGlobalSearch();
         initPageFilters();
+        initAdSlots();
     });
 })();
