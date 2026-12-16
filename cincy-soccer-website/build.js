@@ -399,8 +399,172 @@ async function generateTeamPages(teamGroups, teamTournaments) {
     console.log(`✅ TEAM pages generated.`);
 }
 
-async function generatePages(groups, type) {
+function splitListForGrammar(items) {
+    const listCopy = [...items];
+    const last = listCopy.pop() || '';
+    return { joined: listCopy.join(', '), last };
+}
 
+function getAgeBracketContext(groupName, nameHash) {
+    const lower = groupName.toLowerCase();
+    const isHighSchool = ['high school', 'u15', 'u16', 'u17', 'u18', 'u19'].some(k => lower.includes(k));
+    if (isHighSchool) {
+        const hsPhrases = [
+            "representing the peak of local youth competition as players transition towards collegiate exposure and advanced tactics.",
+            "focusing on high-level match play, college recruitment, and preparing for the next level.",
+            "where athletes refine their tactical understanding and showcase their elite talent."
+        ];
+        return hsPhrases[nameHash % hsPhrases.length];
+    }
+    if (['u7', 'u8', 'u9', 'u10'].some(k => lower.includes(k))) {
+        const youthPhrases = [
+            "focusing on technical foundations, early development, and building a lifelong love for the game.",
+            "where the primary goals are individual skill mastery, confidence on the ball, and fun.",
+            "providing a crucial stepping stone for grassroots players just beginning their competitive journeys."
+        ];
+        return youthPhrases[nameHash % youthPhrases.length];
+    }
+    const midPhrases = [
+        "focusing on continued player development, tactical awareness, and competitive match play.",
+        "bridging the gap between foundational skills and advanced, full-sided tactical execution.",
+        "where competitive intensity increases alongside a continued emphasis on individual technical growth."
+    ];
+    return midPhrases[nameHash % midPhrases.length];
+}
+
+function buildDivisionDescription(groupName, teams) {
+    const teamCount = teams.length;
+    const nameHash = groupName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+
+    const leagues = [...new Set(teams.map(t => t.LEAGUE))].filter(l => l && l !== 'Tournament Play Only');
+    let leagueStr = '';
+    if (leagues.length === 1) {
+        const singleLeagueDiv = [
+            ` competing exclusively in the ${leagues[0]}`,
+            ` participating strictly within the ${leagues[0]}`,
+            ` focused primarily on ${leagues[0]} competition`
+        ];
+        leagueStr = singleLeagueDiv[nameHash % singleLeagueDiv.length];
+    } else if (leagues.length > 1) {
+        const { joined, last } = splitListForGrammar(leagues);
+        const multiLeagueDiv = [
+            ` spanning multiple development platforms including the ${joined} and ${last}`,
+            ` playing across varied circuits such as the ${joined} and ${last}`,
+            ` with representation in both the ${joined} and ${last}`
+        ];
+        leagueStr = multiLeagueDiv[nameHash % multiLeagueDiv.length];
+    }
+
+    const clubCounts = {};
+    teams.forEach(t => {
+        if (t.CLUB && t.CLUB !== 'Independent') {
+            clubCounts[t.CLUB] = (clubCounts[t.CLUB] || 0) + 1;
+        }
+    });
+    const topClubs = Object.entries(clubCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(entry => entry[0]);
+
+    let clubStr = `. With teams representing communities across the city, `;
+    if (topClubs.length === 1) {
+        const oneClubDiv = [
+            `. Led by strong participation from ${topClubs[0]}, `,
+            `. With a major presence from ${topClubs[0]}, `,
+            `. Highlighted by teams from ${topClubs[0]}, `
+        ];
+        clubStr = oneClubDiv[nameHash % oneClubDiv.length];
+    } else if (topClubs.length > 1) {
+        const { joined, last } = splitListForGrammar(topClubs);
+        const multiClubDiv = [
+            `. Featuring major developmental programs like ${joined} and ${last}, `,
+            `. Spearheaded by massive clubs such as ${joined} and ${last}, `,
+            `. Driven by organizations like ${joined} and ${last}, `
+        ];
+        clubStr = multiClubDiv[nameHash % multiClubDiv.length];
+    }
+
+    const divIntros = [
+        `The Greater Cincinnati ${groupName} division is highly active for the current soccer season, featuring ${teamCount} local teams`,
+        `This seasonal year, the ${groupName} bracket boasts a robust ${teamCount} active squads throughout Southwest Ohio,`,
+        `Representing a highly competitive age group, there are currently ${teamCount} ${groupName} youth teams registered across Cincinnati,`
+    ];
+    const divOuttros = [
+        ` Browse the directory below to find ${groupName} rosters, schedules, and club affiliations.`,
+        ` Explore the comprehensive list below for all active teams in this bracket.`,
+        ` Review local standings and schedule information via the team links provided below.`
+    ];
+
+    const selectedDivIntro = divIntros[nameHash % divIntros.length];
+    const ageContext = getAgeBracketContext(groupName, nameHash);
+    const selectedDivOuttro = divOuttros[(nameHash + 1) % divOuttros.length];
+
+    return `${selectedDivIntro}${leagueStr}${clubStr}these squads showcase the area's premier youth talent ${ageContext}${selectedDivOuttro}`;
+}
+
+function buildClubFallbackDescription(groupName, teams) {
+    const teamCount = teams.length;
+    const leagues = [...new Set(teams.map(t => t.LEAGUE))].filter(l => l && l !== 'Tournament Play Only');
+    const seedIndex = groupName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+
+    const intros = [
+        `${groupName} is an active youth soccer organization in the Greater Cincinnati area.`,
+        `Operating within the Cincinnati region, ${groupName} fields several competitive youth soccer rosters.`,
+        `As a local soccer club, ${groupName} provides a platform for player development in Southwestern Ohio.`,
+        `Representing the Greater Cincinnati soccer community, ${groupName} continues to develop young talent.`
+    ];
+    const seasonContexts = [
+        `For the current season, they are fielding ${teamCount} competitive team${teamCount !== 1 ? 's' : ''}`,
+        `Currently, the program manages ${teamCount} active roster${teamCount !== 1 ? 's' : ''}`,
+        `This seasonal year, they have committed ${teamCount} squad${teamCount !== 1 ? 's' : ''} to local competition`,
+        `With ${teamCount} team${teamCount !== 1 ? 's' : ''} playing this season, they offer robust opportunities for youth athletes`
+    ];
+    const outtros = [
+        `Review their team directory below to track their progress this seasonal year.`,
+        `Explore the club's schedules and standings across their various age groups below.`,
+        `Check out the directory provided below to follow their teams throughout the season.`,
+        `See the comprehensive list below for their full roster of participating teams.`
+    ];
+
+    let leagueStr = '';
+    if (leagues.length === 1) {
+        const singleLeaguePhrases = [
+            ` exclusively in the ${leagues[0]}.`,
+            `, focusing their competitive efforts in the ${leagues[0]}.`,
+            `, testing their skills entirely within the ${leagues[0]}.`
+        ];
+        leagueStr = singleLeaguePhrases[seedIndex % singleLeaguePhrases.length];
+    } else if (leagues.length > 1) {
+        const { joined, last } = splitListForGrammar(leagues);
+        const multiLeaguePhrases = [
+            ` across regional leagues including ${joined} and ${last}.`,
+            `, participating in various platforms such as ${joined} and ${last}.`,
+            `, with teams competing in both the ${joined} and ${last}.`
+        ];
+        leagueStr = multiLeaguePhrases[seedIndex % multiLeaguePhrases.length];
+    }
+
+    const selectedIntro = intros[seedIndex % intros.length];
+    const selectedSeason = seasonContexts[(seedIndex + 1) % seasonContexts.length];
+    const selectedOuttro = outtros[(seedIndex + 2) % outtros.length];
+    return `${selectedIntro} ${selectedSeason}${leagueStr} ${selectedOuttro}`;
+}
+
+function resolveClubMetadata(groupName, teams) {
+    const lowerGroup = groupName.toLowerCase();
+    const clubConfig = CLUBS_CONFIG.find(c => c.name.toLowerCase() === lowerGroup);
+    let clubAbout = clubConfig && clubConfig.about ? clubConfig.about : null;
+    let clubWebsite = null;
+    if (clubConfig && clubConfig.website && (clubConfig.confirmed === true || clubConfig.confirmed === undefined)) {
+        clubWebsite = clubConfig.website;
+    }
+    if (!clubAbout) {
+        clubAbout = buildClubFallbackDescription(groupName, teams);
+    }
+    return { clubAbout, clubWebsite };
+}
+
+async function generatePages(groups, type) {
     for (const [groupName, teams] of Object.entries(groups)) {
         let slug;
         let description;
@@ -415,169 +579,11 @@ async function generatePages(groups, type) {
                 continue;
             }
             description = `View all ${groupName} youth soccer teams, schedules, and standings in the Cincinnati area.`;
-
-            const teamCount = teams.length;
-            const isHighSchool = groupName.toLowerCase().includes('high school') || groupName.toLowerCase().includes('u15') || groupName.toLowerCase().includes('u16') || groupName.toLowerCase().includes('u17') || groupName.toLowerCase().includes('u18') || groupName.toLowerCase().includes('u19');
-
-            const nameHash = groupName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-
-            const leagues = [...new Set(teams.map(t => t.LEAGUE))].filter(l => l && l !== 'Tournament Play Only');
-            let leagueStr = '';
-            if (leagues.length === 1) {
-                const singleLeagueDiv = [
-                    ` competing exclusively in the ${leagues[0]}`,
-                    ` participating strictly within the ${leagues[0]}`,
-                    ` focused primarily on ${leagues[0]} competition`
-                ];
-                leagueStr = singleLeagueDiv[nameHash % singleLeagueDiv.length];
-            } else if (leagues.length > 1) {
-                const last = leagues.pop();
-                const multiLeagueDiv = [
-                    ` spanning multiple development platforms including the ${leagues.join(', ')} and ${last}`,
-                    ` playing across varied circuits such as the ${leagues.join(', ')} and ${last}`,
-                    ` with representation in both the ${leagues.join(', ')} and ${last}`
-                ];
-                leagueStr = multiLeagueDiv[nameHash % multiLeagueDiv.length];
-            }
-
-            let clubStr = '';
-            const clubCounts = {};
-            teams.forEach(t => {
-                if (t.CLUB && t.CLUB !== 'Independent') {
-                    clubCounts[t.CLUB] = (clubCounts[t.CLUB] || 0) + 1;
-                }
-            });
-            const topClubs = Object.entries(clubCounts)
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 3)
-                .map(entry => entry[0]);
-
-            if (topClubs.length > 0) {
-                if (topClubs.length === 1) {
-                    const oneClubDiv = [
-                        `. Led by strong participation from ${topClubs[0]}, `,
-                        `. With a major presence from ${topClubs[0]}, `,
-                        `. Highlighted by teams from ${topClubs[0]}, `
-                    ];
-                    clubStr = oneClubDiv[nameHash % oneClubDiv.length];
-                } else if (topClubs.length > 1) {
-                    const lastClub = topClubs.pop();
-                    const multiClubDiv = [
-                        `. Featuring major developmental programs like ${topClubs.join(', ')} and ${lastClub}, `,
-                        `. Spearheaded by massive clubs such as ${topClubs.join(', ')} and ${lastClub}, `,
-                        `. Driven by organizations like ${topClubs.join(', ')} and ${lastClub}, `
-                    ];
-                    clubStr = multiClubDiv[nameHash % multiClubDiv.length];
-                }
-            } else {
-                clubStr = `. With teams representing communities across the city, `;
-            }
-
-            let ageContext = "";
-            if (isHighSchool) {
-                const hsPhrases = [
-                    "representing the peak of local youth competition as players transition towards collegiate exposure and advanced tactics.",
-                    "focusing on high-level match play, college recruitment, and preparing for the next level.",
-                    "where athletes refine their tactical understanding and showcase their elite talent."
-                ];
-                ageContext = hsPhrases[nameHash % hsPhrases.length];
-            } else if (groupName.toLowerCase().includes('u7') || groupName.toLowerCase().includes('u8') || groupName.toLowerCase().includes('u9') || groupName.toLowerCase().includes('u10')) {
-                const youthPhrases = [
-                    "focusing on technical foundations, early development, and building a lifelong love for the game.",
-                    "where the primary goals are individual skill mastery, confidence on the ball, and fun.",
-                    "providing a crucial stepping stone for grassroots players just beginning their competitive journeys."
-                ];
-                ageContext = youthPhrases[nameHash % youthPhrases.length];
-            } else {
-                const midPhrases = [
-                    "focusing on continued player development, tactical awareness, and competitive match play.",
-                    "bridging the gap between foundational skills and advanced, full-sided tactical execution.",
-                    "where competitive intensity increases alongside a continued emphasis on individual technical growth."
-                ];
-                ageContext = midPhrases[nameHash % midPhrases.length];
-            }
-
-            const divIntros = [
-                `The Greater Cincinnati ${groupName} division is highly active for the current soccer season, featuring ${teamCount} local teams`,
-                `This seasonal year, the ${groupName} bracket boasts a robust ${teamCount} active squads throughout Southwest Ohio,`,
-                `Representing a highly competitive age group, there are currently ${teamCount} ${groupName} youth teams registered across Cincinnati,`
-            ];
-            const selectedDivIntro = divIntros[nameHash % divIntros.length];
-
-            const divOuttros = [
-                ` Browse the directory below to find ${groupName} rosters, schedules, and club affiliations.`,
-                ` Explore the comprehensive list below for all active teams in this bracket.`,
-                ` Review local standings and schedule information via the team links provided below.`
-            ];
-            const selectedDivOuttro = divOuttros[(nameHash + 1) % divOuttros.length];
-
-            divisionAbout = `${selectedDivIntro}${leagueStr}${clubStr}these squads showcase the area's premier youth talent ${ageContext}${selectedDivOuttro}`;
-
+            divisionAbout = buildDivisionDescription(groupName, teams);
         } else {
             slug = makeSlug(groupName, 'club-');
             description = `Complete team directory and schedules for ${groupName} in Cincinnati, including league affiliations and tournaments.`;
-
-            const lowerGroup = groupName.toLowerCase();
-            const clubConfig = CLUBS_CONFIG.find(c => c.name.toLowerCase() === lowerGroup);
-
-            if (clubConfig) {
-                if (clubConfig.about) clubAbout = clubConfig.about;
-                if (clubConfig.website && (clubConfig.confirmed === true || clubConfig.confirmed === undefined)) {
-                    clubWebsite = clubConfig.website;
-                }
-            }
-
-            if (!clubAbout) {
-                const teamCount = teams.length;
-                const leagues = [...new Set(teams.map(t => t.LEAGUE))].filter(l => l && l !== 'Tournament Play Only');
-
-                const intros = [
-                    `${groupName} is an active youth soccer organization in the Greater Cincinnati area.`,
-                    `Operating within the Cincinnati region, ${groupName} fields several competitive youth soccer rosters.`,
-                    `As a local soccer club, ${groupName} provides a platform for player development in Southwestern Ohio.`,
-                    `Representing the Greater Cincinnati soccer community, ${groupName} continues to develop young talent.`
-                ];
-
-                const seasonContexts = [
-                    `For the current season, they are fielding ${teamCount} competitive team${teamCount !== 1 ? 's' : ''}`,
-                    `Currently, the program manages ${teamCount} active roster${teamCount !== 1 ? 's' : ''}`,
-                    `This seasonal year, they have committed ${teamCount} squad${teamCount !== 1 ? 's' : ''} to local competition`,
-                    `With ${teamCount} team${teamCount !== 1 ? 's' : ''} playing this season, they offer robust opportunities for youth athletes`
-                ];
-
-                const seedIndex = groupName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-
-                let leagueStr = '';
-                if (leagues.length === 1) {
-                    const singleLeaguePhrases = [
-                        ` exclusively in the ${leagues[0]}.`,
-                        `, focusing their competitive efforts in the ${leagues[0]}.`,
-                        `, testing their skills entirely within the ${leagues[0]}.`
-                    ];
-                    leagueStr = singleLeaguePhrases[seedIndex % singleLeaguePhrases.length];
-                } else if (leagues.length > 1) {
-                    const last = leagues.pop();
-                    const multiLeaguePhrases = [
-                        ` across regional leagues including ${leagues.join(', ')} and ${last}.`,
-                        `, participating in various platforms such as ${leagues.join(', ')} and ${last}.`,
-                        `, with teams competing in both the ${leagues.join(', ')} and ${last}.`
-                    ];
-                    leagueStr = multiLeaguePhrases[seedIndex % multiLeaguePhrases.length];
-                }
-
-                const outtros = [
-                    `Review their team directory below to track their progress this seasonal year.`,
-                    `Explore the club's schedules and standings across their various age groups below.`,
-                    `Check out the directory provided below to follow their teams throughout the season.`,
-                    `See the comprehensive list below for their full roster of participating teams.`
-                ];
-
-                const selectedIntro = intros[seedIndex % intros.length];
-                const selectedSeason = seasonContexts[(seedIndex + 1) % seasonContexts.length];
-                const selectedOuttro = outtros[(seedIndex + 2) % outtros.length];
-
-                clubAbout = `${selectedIntro} ${selectedSeason}${leagueStr} ${selectedOuttro}`;
-            }
+            ({ clubAbout, clubWebsite } = resolveClubMetadata(groupName, teams));
         }
 
         const filename = `${slug}.html`;
@@ -1041,10 +1047,10 @@ Sitemap: ${DOMAIN}/sitemap.xml
 function buildCsp({ allowAdSenseScripts, allowInlineStyle }) {
     const scriptSrc = allowAdSenseScripts
         ? "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
-        : "script-src 'self'";
+        : "script-src 'self' https://static.cloudflareinsights.com";
     const connectSrc = allowAdSenseScripts
         ? "connect-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
-        : "connect-src 'self'";
+        : "connect-src 'self' https://cloudflareinsights.com";
     const frameSrc = allowAdSenseScripts
         ? "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
         : "frame-src 'none'";
@@ -1145,7 +1151,20 @@ function generateRedirects(teamGroups = {}, clubGroups = {}) {
     console.log(`✅ _redirects created (${hostRedirects.length} host rules + ${legacyRules.length} legacy slug 301 redirects).`);
 }
 
-buildSite().catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    buildSite().catch((err) => {
+        console.error(err);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = {
+    formatTeamTitle,
+    formatTournamentTitle,
+    formatLeagueSummary,
+    buildCsp,
+    hashAsset,
+    buildDivisionDescription,
+    buildClubFallbackDescription,
+    buildSite
+};

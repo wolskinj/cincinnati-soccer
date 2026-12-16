@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "test": "node validate.js && node --test test/*.test.js",
     "build": "npm run test && node build.js"

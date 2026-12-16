@@ -7,7 +7,7 @@
 
 <body>
     <%
-        const escapeHtmlFn = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '');
+        const escapeHtmlFn = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const safeTournamentUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tournament.url) : '';
         const safeTournamentWebsite = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(tournament.website) : '';
         const isPast = typeof isPastTournament === 'function' && isPastTournament(tournament.endDate);

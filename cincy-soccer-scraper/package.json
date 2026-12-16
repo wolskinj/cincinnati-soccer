@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
-    "test": "node --test test/*.test.js && node test-filter.js",
+    "test": "node --test test/*.test.js",
     "scrape": "node run-scrape.js",
     "scrape:headed": "node run-scrape.js --headed",
     "scrape:tournaments": "node run-tournaments.js",

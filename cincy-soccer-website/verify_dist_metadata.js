@@ -1,14 +1,16 @@
 const fs = require('fs');
 const path = require('path');
+const CONFIG = require('../data/config');
 const { decodeBasicEntities } = require('./securityHelpers');
 
 const DIST_DIR = path.join(__dirname, 'dist');
+const ADSENSE_CLIENT = (CONFIG.adsense && CONFIG.adsense.client) ? CONFIG.adsense.client : 'ca-pub-7915021068737339';
 const NO_ADS_PAGES = new Set(['404.html', 'privacy-policy.html', 'cookie-policy.html']);
 const STATIC_LEGAL_PAGES = new Set(['privacy-policy.html', 'cookie-policy.html']);
 
 function checkFileMetadata(filePath) {
     const html = fs.readFileSync(filePath, 'utf8');
-    const relPath = path.relative(DIST_DIR, filePath);
+    const relPath = path.relative(DIST_DIR, filePath).replace(/\\/g, '/');
     const issues = [];
 
     // Check Open Graph
@@ -46,11 +48,16 @@ function checkFileMetadata(filePath) {
         issues.push(`og:url should use extensionless Pretty URL: ${ogUrlMatch[1]}`);
     }
 
-    // Check internal anchor links do not retain .html suffixes
-    const anchorMatches = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)];
+    // Check internal anchor links do not retain .html suffixes or javascript: URLs
+    const anchorMatches = [...html.matchAll(/<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi)];
     for (const match of anchorMatches) {
         const href = match[1].trim();
-        if (!href || /^(https?:|mailto:|tel:|#)/i.test(href)) continue;
+        if (!href) continue;
+        if (/^javascript:/i.test(href)) {
+            issues.push(`Disallowed javascript: href found: ${href}`);
+            break;
+        }
+        if (/^(https?:|mailto:|tel:|#)/i.test(href)) continue;
         if (/\.html(?:$|[?#])/i.test(href)) {
             issues.push(`Internal anchor href uses legacy .html suffix: ${href}`);
             break;
@@ -60,11 +67,11 @@ function checkFileMetadata(filePath) {
     // Check Google AdSense policy & CSP external asset bans
     const isNoAdsPage = NO_ADS_PAGES.has(relPath) || (relPath.startsWith('tournament-') && html.includes('empty-state-card'));
     if (isNoAdsPage) {
-        if (html.includes('adsbygoogle.js') || html.includes('ca-pub-7915021068737339') || html.includes('<ins class="adsbygoogle"')) {
+        if (html.includes('adsbygoogle.js') || html.includes(ADSENSE_CLIENT) || html.includes('<ins class="adsbygoogle"')) {
             issues.push('Ad-free page must not include Google AdSense scripts or slots');
         }
     } else {
-        if (!html.includes('ca-pub-7915021068737339')) {
+        if (!html.includes(ADSENSE_CLIENT)) {
             issues.push('Missing Google AdSense client script');
         }
         if (!html.includes('data-overlays="bottom"')) {
@@ -93,6 +100,9 @@ function checkFileMetadata(filePath) {
     }
 
     // P2 Externalized Assets, Strict CSP Hygiene & Legal Cleanliness
+    if (/&amp;(?:#39;|#x27;|amp;|quot;)/i.test(html)) {
+        issues.push('Double-escaped HTML entity found');
+    }
     if (html.includes('FAQPage')) {
         issues.push('FAQPage schema must be omitted');
     }
@@ -176,6 +186,51 @@ function checkFileMetadata(filePath) {
     return { relPath, issues };
 }
 
+function collectHtmlFiles(dir, results = []) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            collectHtmlFiles(fullPath, results);
+        } else if (entry.isFile() && entry.name.endsWith('.html')) {
+            results.push(fullPath);
+        }
+    }
+    return results;
+}
+
+function verifyHeadersFile(emptyTournamentRoutes) {
+    const headersPath = path.join(DIST_DIR, '_headers');
+    if (!fs.existsSync(headersPath)) {
+        return ['Missing _headers file in dist/'];
+    }
+    const raw = fs.readFileSync(headersPath, 'utf8').replace(/\r\n/g, '\n');
+    const blocks = raw.split(/\n{2,}/);
+    const expectedStrictRoutes = ['/404', '/privacy-policy', '/cookie-policy', ...emptyTournamentRoutes];
+    const headerIssues = [];
+
+    for (const route of expectedStrictRoutes) {
+        const block = blocks.find((b) => b.split('\n')[0].trim() === route);
+        if (!block) {
+            headerIssues.push(`_headers missing strict CSP block for ${route}`);
+            continue;
+        }
+        if (!block.includes('! Content-Security-Policy')) {
+            headerIssues.push(`_headers block for ${route} missing ! Content-Security-Policy detach rule`);
+        }
+        if (!block.includes("script-src 'self' https://static.cloudflareinsights.com;")) {
+            headerIssues.push(`_headers block for ${route} must allow static.cloudflareinsights.com without unsafe-inline`);
+        }
+        if (block.includes('googlesyndication.com')) {
+            headerIssues.push(`_headers block for ${route} must not include AdSense origins`);
+        }
+    }
+    if (!raw.includes('/assets/*') || !raw.includes('Cache-Control:')) {
+        headerIssues.push('_headers missing /assets/* Cache-Control rule');
+    }
+    return headerIssues;
+}
+
 function verifyAllDistFiles() {
     console.log("🔍 Scanning generated HTML files in dist/ for metadata & favicon tags...");
     if (!fs.existsSync(DIST_DIR)) {
@@ -183,23 +238,36 @@ function verifyAllDistFiles() {
         process.exit(1);
     }
 
-    const files = fs.readdirSync(DIST_DIR).filter(f => f.endsWith('.html'));
+    const files = collectHtmlFiles(DIST_DIR);
     console.log(`Found ${files.length} HTML files in dist/.`);
 
     let failureCount = 0;
-    files.forEach(file => {
-        const filePath = path.join(DIST_DIR, file);
+    const emptyTournamentRoutes = [];
+    files.forEach(filePath => {
         const { relPath, issues } = checkFileMetadata(filePath);
+        const normRel = relPath.replace(/\\/g, '/');
+        if (normRel.startsWith('tournament-') && normRel.endsWith('.html')) {
+            const html = fs.readFileSync(filePath, 'utf8');
+            if (html.includes('empty-state-card')) {
+                emptyTournamentRoutes.push(`/${normRel.slice(0, -'.html'.length)}`);
+            }
+        }
         if (issues.length > 0) {
             failureCount++;
             console.error(`❌ ${relPath}: ${issues.join(', ')}`);
         }
     });
 
+    const headerIssues = verifyHeadersFile(emptyTournamentRoutes);
+    if (headerIssues.length > 0) {
+        failureCount++;
+        console.error(`❌ _headers: ${headerIssues.join(', ')}`);
+    }
+
     if (failureCount === 0) {
-        console.log(`✅ ALL ${files.length} HTML files contain complete Open Graph, Twitter Card, Favicon, Canonical, and Schema.org structured data!`);
+        console.log(`✅ ALL ${files.length} HTML files and _headers passed metadata, security, and AdSense verification!`);
     } else {
-        console.error(`💥 ${failureCount} out of ${files.length} files failed metadata verification.`);
+        console.error(`💥 ${failureCount} verification failure(s) out of ${files.length} files.`);
         process.exit(1);
     }
 }

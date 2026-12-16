@@ -359,3 +359,101 @@ test('ad-slot.ejs, head.ejs, and empty tournament_template enforce fixed-dimensi
     });
     assert.doesNotMatch(emptyTourn, /adsbygoogle\.js|ca-pub-|<ins class="adsbygoogle"/);
 });
+
+test('all 5 hub templates (index, clubs, ages, leagues, tournaments) escape adversarial inputs and block unsafe URLs', async () => {
+    const common = {
+        domain: 'https://cincinnati.soccer',
+        lastUpdated: 'December 15, 2026',
+        isoDate: '2026-12-15T00:00:00.000Z',
+        currentSeason: 'Spring 2027',
+        currentYear: 2027,
+        adsense: {
+            client: 'ca-pub-7915021068737339',
+            slots: { homeFooter: '6389192521', teamPrimary: '5076110857', listMid: '1647826729', listFooter: '2449947515' }
+        },
+        makeSlug,
+        makePagePath,
+        makeAgePath,
+        sanitizeExternalUrl,
+        safeJsonLd
+    };
+
+    const indexHtml = await ejs.renderFile(path.join(__dirname, '../index_template.ejs'), {
+        ...common,
+        title: 'Home <script>x()</script>',
+        description: 'Home " onclick="bad()"',
+        canonicalUrl: 'https://cincinnati.soccer/',
+        type: 'website',
+        boysGroups: ['Boys U11'],
+        girlsGroups: ['Girls U11'],
+        ageGroupCount: 2,
+        clubsGroups: ['Club <XSS>'],
+        clubCounts: { 'Club <XSS>': 3 },
+        leaguesData: [{ info: { id: 'CPL', name: 'CPL' }, teams: [{}] }],
+        activeLeagueSummary: 'CPL & <script>bad()</script>',
+        tournamentsData: [],
+        teams: ['Team A']
+    });
+    assert.doesNotMatch(indexHtml, /<script>x\(\)<\/script>|<script>bad\(\)<\/script>|" onclick="bad\(\)/i);
+    assert.match(indexHtml, /data-ad-slot="6389192521"/);
+
+    const clubsHtml = await ejs.renderFile(path.join(__dirname, '../clubs_template.ejs'), {
+        ...common,
+        title: 'Clubs',
+        description: 'Clubs desc',
+        canonicalUrl: 'https://cincinnati.soccer/clubs',
+        type: 'clubs',
+        clubsGroups: ['FC "<img src=x onerror=alert(1)>'],
+        clubCounts: { 'FC "<img src=x onerror=alert(1)>': 2 }
+    });
+    assert.doesNotMatch(clubsHtml, /<img src=x onerror=alert\(1\)>/i);
+    assert.match(clubsHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+
+    const agesHtml = await ejs.renderFile(path.join(__dirname, '../ages_template.ejs'), {
+        ...common,
+        title: 'Divisions',
+        description: 'Ages desc',
+        canonicalUrl: 'https://cincinnati.soccer/ages',
+        type: 'ages',
+        boysGroups: ['Boys U11'],
+        girlsGroups: ['Girls U12']
+    });
+    assert.match(agesHtml, /href="\/boys-u11"/);
+    assert.match(agesHtml, /href="\/girls-u12"/);
+    assert.match(agesHtml, /data-ad-slot="1647826729"/);
+
+    const leaguesHtml = await ejs.renderFile(path.join(__dirname, '../leagues_template.ejs'), {
+        ...common,
+        title: 'Leagues',
+        description: 'Leagues desc',
+        canonicalUrl: 'https://cincinnati.soccer/leagues',
+        type: 'leagues',
+        leaguesData: [{ info: { id: 'CPL', name: 'League <script>y()</script>', season: 'Spring "2027"' }, teams: [] }]
+    });
+    assert.doesNotMatch(leaguesHtml, /<script>y\(\)<\/script>/i);
+    assert.match(leaguesHtml, /League &lt;script&gt;y\(\)&lt;\/script&gt;/);
+
+    const tournamentsHubHtml = await ejs.renderFile(path.join(__dirname, '../tournaments_template.ejs'), {
+        ...common,
+        title: 'Tournaments',
+        description: 'Tourneys desc',
+        canonicalUrl: 'https://cincinnati.soccer/tournaments',
+        type: 'tournaments',
+        isPastTournament,
+        parseVenueAddress,
+        tournamentsData: [{
+            id: 'cup-1',
+            name: 'Cup <script>z()</script>',
+            dates: 'May 1-3',
+            startDate: '2027-05-01',
+            endDate: '2027-05-03',
+            hostClub: 'Host "FC"',
+            url: 'javascript:alert(1)',
+            website: 'data:text/html,evil',
+            venues: [{ name: 'Park', city: 'Cincinnati, OH' }],
+            about: 'About <img src=x>'
+        }]
+    });
+    assert.doesNotMatch(tournamentsHubHtml, /javascript:alert|data:text\/html|<script>z\(\)<\/script>|<img src=x>/i);
+    assert.match(tournamentsHubHtml, /Cup &lt;script&gt;z\(\)&lt;\/script&gt;/);
+});

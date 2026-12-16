@@ -7,7 +7,7 @@
 
 <body>
     <%
-        const escapeHtmlFn = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '');
+        const escapeHtmlFn = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const activeNavVal = type === 'club' ? 'clubs' : (type === 'league' ? 'leagues' : (type === 'age' ? 'ages' : ''));
         const safeClubWebsite = (typeof clubWebsite !== 'undefined' && clubWebsite)
             ? (typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(clubWebsite) : '')
