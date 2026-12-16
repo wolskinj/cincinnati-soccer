@@ -1,7 +1,7 @@
 const path = require('path');
 const TOURNAMENTS = require(path.join(__dirname, '../data/tournaments.js'));
 
-function parseTournamentArgs(argv = process.argv.slice(2)) {
+function parseTournamentArgs(argv = process.argv.slice(2), tournaments = TOURNAMENTS) {
     let isList = false;
     const rawTargets = [];
 
@@ -34,11 +34,11 @@ function parseTournamentArgs(argv = process.argv.slice(2)) {
 
     let matchedTournaments = [];
     if (cleanTargets.length === 0) {
-        matchedTournaments = [...TOURNAMENTS];
+        matchedTournaments = [...tournaments];
     } else {
         const seen = new Set();
         for (const target of cleanTargets) {
-            for (const t of TOURNAMENTS) {
+            for (const t of tournaments) {
                 const idMatch = t.id.toLowerCase() === target;
                 const nameMatch = t.name.toLowerCase() === target;
                 const subIdMatch = t.id.toLowerCase().includes(target);
@@ -56,7 +56,7 @@ function parseTournamentArgs(argv = process.argv.slice(2)) {
         isList,
         rawTargets: cleanTargets,
         matchedTournaments,
-        allTournaments: TOURNAMENTS
+        allTournaments: tournaments
     };
 }
 

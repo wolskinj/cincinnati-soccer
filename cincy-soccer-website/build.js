@@ -1115,16 +1115,6 @@ function generateHeaders(emptyTournamentSlugs = []) {
 // === CLOUDFLARE REDIRECTS GENERATOR ===
 function generateRedirects(teamGroups = {}, clubGroups = {}) {
     console.log("🔀 Generating Cloudflare _redirects...");
-    const targetSplat = `${DOMAIN}/:splat 301`;
-    const httpScheme = ['http', '//'].join(':');
-    const hostRedirects = [
-        `https://cincinnati-soccer.pages.dev/* ${targetSplat}`,
-        `${httpScheme}cincinnati-soccer.pages.dev/* ${targetSplat}`,
-        `${httpScheme}cincinnati.soccer/* ${targetSplat}`,
-        `${httpScheme}www.cincinnati.soccer/* ${targetSplat}`,
-        `https://www.cincinnati.soccer/* ${targetSplat}`
-    ];
-
     const legacyRules = [];
     const seenLegacy = new Set();
     const addLegacyPair = (legacySlug, targetSlug) => {
@@ -1146,9 +1136,8 @@ function generateRedirects(teamGroups = {}, clubGroups = {}) {
     });
 
     legacyRules.sort((a, b) => a.localeCompare(b));
-    const lines = [...hostRedirects, ...legacyRules];
-    fs.writeFileSync(`${OUTPUT_DIR}/_redirects`, `${lines.join('\n')}\n`);
-    console.log(`✅ _redirects created (${hostRedirects.length} host rules + ${legacyRules.length} legacy slug 301 redirects).`);
+    fs.writeFileSync(`${OUTPUT_DIR}/_redirects`, `${legacyRules.join('\n')}${legacyRules.length ? '\n' : ''}`);
+    console.log(`✅ _redirects created (${legacyRules.length} legacy slug 301 redirects).`);
 }
 
 if (require.main === module) {
