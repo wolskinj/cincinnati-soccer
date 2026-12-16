@@ -1,3 +1,9 @@
+/**
+ * Fail-closed pipeline safety utilities for cincy-soccer-scraper:
+ * - Headed interactive CAPTCHA detection and human-verification pauses
+ * - Stream/atomic CSV and JSON file writes (preventing partial-scrape data loss)
+ * - Staged multi-batch CSV sessions with minimum-record commit guards
+ */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -7,6 +13,10 @@ const createCsvWriter = require('csv-writer').createObjectCsvWriter;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Determines whether Chrome should launch visibly so an operator can solve CAPTCHAs.
+ * Honors `--headed` CLI flag, `HEADLESS=false|0|no`, or `HEADED=true|1|yes`.
+ */
 function isHeadedMode(argv = process.argv.slice(2), env = process.env) {
     if (Array.isArray(argv) && argv.includes('--headed')) {
         return true;
@@ -37,7 +47,7 @@ class CaptchaBlockedError extends Error {
     constructor(contextLabel, url) {
         super(
             `CAPTCHA gate detected while scraping "${contextLabel}" (${url}). ` +
-            `Aborting without modifying existing data files. If running interactively, rerun with --headed or HEADLESS=false to verify manually in Chrome.`
+            `Aborting without modifying existing data files. If running interactively, rerun with --headed, HEADLESS=false, or HEADED=true to verify manually in Chrome.`
         );
         this.name = 'CaptchaBlockedError';
         this.code = 'CAPTCHA_BLOCKED';
@@ -46,6 +56,10 @@ class CaptchaBlockedError extends Error {
     }
 }
 
+/**
+ * Checks whether a URL path, document title, or initial body text matches known
+ * GotSport `/verify_captchas/` or Cloudflare anti-bot challenge gates.
+ */
 function isCaptchaUrlOrContent(url, title = '', bodySnippet = '') {
     const urlStr = String(url || '');
     if (/\/verify_captchas\b|\/captcha\b|challenges\.cloudflare\.com/i.test(urlStr)) {
@@ -76,6 +90,11 @@ async function waitForManualCaptchaResolution(page, contextLabel, promptFn = pro
     await promptFn('   Press [Enter] in this terminal once verification has completed and the target page has loaded... ');
 }
 
+/**
+ * Fail-closed gate invoked after Puppeteer navigations.
+ * Throws `CaptchaBlockedError` immediately when headless; in headed mode, pauses
+ * for manual Chrome verification and re-checks the page before continuing.
+ */
 async function assertNotCaptchaBlocked(page, contextLabel = 'target', options = {}) {
     const initial = await detectCaptchaState(page);
     if (!initial.blocked) {
@@ -119,11 +138,16 @@ function sanitizeTeamName(rawName) {
     if (!rawName) return '';
     let name = rawName.trim().replace(/\s+/g, ' ');
     name = name.trim().replace(/\([A-Z]{2}\)$/i, '').trim();
+    // Run duplicated-prefix collapse twice to catch triple or nested club repetitions.
     name = name.replace(/^(\b[\w\s]{2,25}?\b)\s+\1\b/i, '$1');
     name = name.replace(/^(\b[\w\s]{2,25}?\b)\s+\1\b/i, '$1');
     return name.trim();
 }
 
+/**
+ * Compiles case-insensitive word-boundary alias matchers sorted longest-first
+ * so multi-word club aliases take precedence over short acronyms.
+ */
 function buildSortedAliasMatchers(clubMappings) {
     const matchers = [];
     for (const [officialName, aliases] of Object.entries(clubMappings || {})) {
@@ -165,6 +189,7 @@ async function safeCloseBrowser(browser) {
     }
 }
 
+// Retry transient Windows file locks (EPERM/EBUSY/EACCES from indexers/AV) during atomic rename.
 async function renameAtomic(tmpPath, targetPath) {
     const retryableCodes = new Set(['EPERM', 'EBUSY', 'EACCES']);
     const maxAttempts = 4;
@@ -182,6 +207,9 @@ async function renameAtomic(tmpPath, targetPath) {
     }
 }
 
+/**
+ * Atomically writes text content via a same-directory temp file, fsync, and rename.
+ */
 async function writeFileAtomic(targetPath, content) {
     const dir = path.dirname(targetPath);
     fs.mkdirSync(dir, { recursive: true });
@@ -206,6 +234,10 @@ async function writeFileAtomic(targetPath, content) {
     }
 }
 
+/**
+ * Atomically writes CSV records unless `rows.length < minRecords` (without `allowEmpty`),
+ * preserving the prior CSV file when a scrape yields too few rows.
+ */
 async function writeCsvAtomic(targetPath, header, records, { minRecords = 1, allowEmpty = false } = {}) {
     const rows = Array.isArray(records) ? records : [];
     if (!allowEmpty && rows.length < minRecords) {
@@ -226,6 +258,10 @@ async function writeCsvAtomic(targetPath, header, records, { minRecords = 1, all
     }
 }
 
+/**
+ * Buffers multi-batch CSV output in a staging temp file (`init` -> `append` -> `commit`/`abort`).
+ * Auto-initializes on first `append` and keeps prior target data intact unless `commit` succeeds.
+ */
 function createStagedCsvSession(targetPath, header) {
     const dir = path.dirname(targetPath);
     fs.mkdirSync(dir, { recursive: true });

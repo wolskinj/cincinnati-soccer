@@ -1,9 +1,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const createCsvWriter = require('csv-writer').createObjectCsvWriter;
 const { safeCloseBrowser, isHeadedMode } = require('./pipelineSafety');
 
+// Create a per-run Chrome profile in headed mode so CAPTCHA cookies persist across browser recycles.
 function createHeadedSessionProfile(headed) {
     if (!headed) return null;
     return fs.mkdtempSync(path.join(os.tmpdir(), 'cincy-chrome-'));
@@ -18,6 +18,10 @@ function cleanupSessionProfile(profileDir) {
     }
 }
 
+/**
+ * Returns Chrome launch flags, keeping OS sandboxing enabled unless `PUPPETEER_NO_SANDBOX=true`
+ * is explicitly set for restricted container environments.
+ */
 function getPuppeteerLaunchArgs(env = process.env) {
     const args = ['--disable-dev-shm-usage'];
     if (env && env.PUPPETEER_NO_SANDBOX === 'true') {
@@ -27,8 +31,15 @@ function getPuppeteerLaunchArgs(env = process.env) {
 }
 
 /**
- * Launches a Puppeteer browser and page with request interception
- * blocking non-essential resource types when running headless.
+ * Launches a Puppeteer browser and configured page (`headless` defaults via `isHeadedMode()`).
+ * Blocks non-essential assets in headless mode, disables interception when headed so CAPTCHAs render,
+ * applies a 60s `protocolTimeout`, and closes the browser if page setup throws.
+ *
+ * @param {Object} [options]
+ * @param {string[]} [options.blockedResourceTypes=['image', 'font', 'media']]
+ * @param {string|null} [options.userAgent=null]
+ * @param {boolean|string|undefined} [options.headless=undefined]
+ * @param {string|null} [options.userDataDir=null]
  */
 async function launchOptimizedPage({
     blockedResourceTypes = ['image', 'font', 'media'],
@@ -73,21 +84,9 @@ async function launchOptimizedPage({
     }
 }
 
-/**
- * Returns paired overwrite (initWriter) and append (appendWriter) CSV writers
- * for a given file path and header schema.
- */
-function createCsvWriters(filePath, header) {
-    return {
-        initWriter: createCsvWriter({ path: filePath, header, append: false }),
-        appendWriter: createCsvWriter({ path: filePath, header, append: true })
-    };
-}
-
 module.exports = {
     getPuppeteerLaunchArgs,
     launchOptimizedPage,
-    createCsvWriters,
     createHeadedSessionProfile,
     cleanupSessionProfile
 };

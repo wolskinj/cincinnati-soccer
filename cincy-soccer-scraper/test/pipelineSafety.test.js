@@ -1,3 +1,7 @@
+/**
+ * Unit and integration tests for `pipelineSafety.js` (CAPTCHA detection, headed pauses, atomic/staged CSV writes)
+ * plus end-to-end `clean.js` (`cleanTeams`) deduplication using isolated temp fixtures.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

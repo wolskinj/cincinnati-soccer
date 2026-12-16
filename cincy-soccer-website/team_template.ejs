@@ -1,3 +1,8 @@
+<%#
+    Team profile page (`/team-<slug>`), merging league participation (`teamRows`) and tournament entries (`tournaments`).
+    Locals: `teamName`, `teamRows`, `tournaments`, `leaguesConfig`, `makePagePath`, `makeAgePath`, `sanitizeExternalUrl`, `escapeHtml`, etc.
+    Security: Passes fail-closed `escapeHtmlFn` around interpolated strings into `partials/header.ejs` `heroHtml`.
+-%>
 <!DOCTYPE html>
 <html lang="en">
 

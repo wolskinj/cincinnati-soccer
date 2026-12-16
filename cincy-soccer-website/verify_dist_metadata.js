@@ -1,3 +1,9 @@
+/**
+ * Post-build recursive HTML and Cloudflare `_headers` verification suite.
+ * Enforces Open Graph, Twitter, favicon/manifest, Pretty URLs, AdSense zero-CLS & slot-count limits,
+ * ad-free strict CSP blocks (`! Content-Security-Policy`), JSON-LD syntax, and title length caps (`<= 60`).
+ * Note: Self-executes on `require('./verify_dist_metadata.js')` at the end of `build.js`.
+ */
 const fs = require('fs');
 const path = require('path');
 const CONFIG = require('../data/config');
@@ -99,7 +105,7 @@ function checkFileMetadata(filePath) {
         issues.push('Disallowed external Creative Commons icon URL (use /assets/*.svg)');
     }
 
-    // P2 Externalized Assets, Strict CSP Hygiene & Legal Cleanliness
+    // Externalized Assets, Strict CSP Hygiene & Legal Cleanliness
     if (/&amp;(?:#39;|#x27;|amp;|quot;)/i.test(html)) {
         issues.push('Double-escaped HTML entity found');
     }
@@ -232,7 +238,7 @@ function verifyHeadersFile(emptyTournamentRoutes) {
 }
 
 function verifyAllDistFiles() {
-    console.log("🔍 Scanning generated HTML files in dist/ for metadata & favicon tags...");
+    console.log("🔍 Scanning generated HTML files and _headers in dist/ for metadata, security & AdSense compliance...");
     if (!fs.existsSync(DIST_DIR)) {
         console.error("❌ dist/ directory does not exist! Run npm run build first.");
         process.exit(1);

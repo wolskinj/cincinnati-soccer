@@ -1,3 +1,7 @@
+<%#
+    Tournament detail page (`/tournament-<id>`). Suppresses ads (`noAds: true`) and renders `.empty-state-card` when `divisionsList` is empty.
+    Locals: `tournament`, `divisionsList`, `makePagePath`, `formatDivisionLabel`, `sanitizeExternalUrl`, `escapeHtml`, `adsense`, etc.
+-%>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -120,6 +124,7 @@
                     gridSpan: false
                 }) %>
             <% } else { %>
+                <%# Validator contract: `verify_dist_metadata.js` detects ad-free announcement tournaments via `empty-state-card`. %>
                 <div class="empty-state-card">
                     <% if (isPast) { %>
                         <h2>Event Completed — Division Archives Not Published</h2>

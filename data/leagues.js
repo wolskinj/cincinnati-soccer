@@ -1,3 +1,14 @@
+/**
+ * Active youth soccer league definitions scraped into `data/scraped_divisions.csv`.
+ *
+ * Each entry requires:
+ * - `id`: Short uppercase league identifier (matches `clean_teams.csv` `LEAGUE`).
+ * - `name`: Display title for league hub cards and headers.
+ * - `season`: Season label (typically `CONFIG.currentSeason`).
+ * - `url`: GotSport event divisions URL scraped by `cincy-soccer-scraper/scrape.js`.
+ * - `website`: Official public league URL linked from league pages.
+ * - `about`: Narrative summary rendered on `/leagues` and `/league-<id>`.
+ */
 const CONFIG = require('./config.js');
 
 module.exports = [

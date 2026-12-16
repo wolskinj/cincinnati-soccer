@@ -1,6 +1,14 @@
 const path = require('path');
 const TOURNAMENTS = require(path.join(__dirname, '../data/tournaments.js'));
 
+/**
+ * Parses tournament pipeline CLI arguments and selects matching events.
+ * Supports `--list`/`-l`, `-t`/`--tournament`/`--tournaments` (comma-separated or space-separated),
+ * positional substring/ID/name filters, and ignores `--headed` passthrough flags.
+ *
+ * @param {string[]} [argv=process.argv.slice(2)]
+ * @param {Array} [tournaments=TOURNAMENTS] Injectable tournament list for unit tests.
+ */
 function parseTournamentArgs(argv = process.argv.slice(2), tournaments = TOURNAMENTS) {
     let isList = false;
     const rawTargets = [];
@@ -78,8 +86,10 @@ function printTournamentList(tournaments = TOURNAMENTS) {
     });
     console.log("\n=======================================================");
     console.log("💡 Usage Examples:");
-    console.log("   npm run scrape:tournaments                 # Scrape all active tournaments");
-    console.log("   npm run scrape:tournaments -- party       # Scrape only 'Party on the Pitch'");
+    console.log("   npm run scrape:tournaments -- --list       # List configured tournaments");
+    console.log("   npm run scrape:tournaments                 # Scrape all configured tournaments");
+    console.log("   npm run scrape:tournaments -- --headed     # Open visible Chrome for GotSport CAPTCHAs");
+    console.log("   npm run scrape:tournaments -- party        # Scrape only 'Party on the Pitch'");
     console.log("   npm run scrape:tournaments -- summer,kickoff # Scrape multiple tournaments");
     console.log("=======================================================\n");
 }

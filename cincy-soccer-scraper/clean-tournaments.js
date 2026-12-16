@@ -1,3 +1,8 @@
+/**
+ * Tournament Pipeline Step 3: Standardizes `data/all_tournament_teams.csv` into `data/clean_tournament_teams.csv`
+ * and syncs `'Tournament Play Only'` local-club entries into `data/clean_teams.csv`.
+ * Inputs: `all_tournament_teams.csv`, `clean_teams.csv`, `ai_team_mappings.json`, `club_mappings.json`.
+ */
 const fs = require('fs');
 const path = require('path');
 const { buildCanonicalLookup } = require('./clubNormalizer');

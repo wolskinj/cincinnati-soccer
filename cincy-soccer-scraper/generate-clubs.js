@@ -1,3 +1,8 @@
+/**
+ * Club Enrichment CLI: Generates club descriptions and candidate websites in `data/clubs.json`
+ * for active clubs discovered in `data/clean_teams.csv` via Gemini structured JSON output.
+ * Env: requires `GEMINI_API_KEY` (skips cleanly if unset).
+ */
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -148,7 +153,7 @@ ${JSON.stringify(batchClubs)}
             } catch (error) {
                 retries++;
                 if (retries < 5) {
-                    console.warn(`⚠️ Rate limit or network error on batch ${batchNum} (Attempt ${retries}/5): ${error.message}`);
+                    console.warn(`⚠️ Error on batch ${batchNum} (Attempt ${retries}/5): ${error.message}`);
                     console.log(`Pausing for 10 seconds before retrying...`);
                     await sleep(10000);
                 } else {
@@ -165,7 +170,7 @@ ${JSON.stringify(batchClubs)}
         throw new Error('All club generation batches failed. Aborting without overwriting data/clubs.json.');
     }
 
-    // Preserve any existing confirmed clubs that were not returned in current batch
+    // Preserve any existing clubs from clubs.json that were not returned in the current run
     Object.values(existingClubsMap).forEach(existing => {
         if (!allDescriptions.some(d => d.name.toLowerCase() === existing.name.toLowerCase())) {
             allDescriptions.push(existing);

@@ -1,1 +1,2 @@
+<%# Loads the shared deferred client runtime (`/assets/site.js?v=<hash>`): global search, page filters, and AdSense slot pushing. %>
 <script src="/assets/site.js<%= (typeof assetHashes !== 'undefined' && assetHashes && assetHashes.js) ? '?v=' + assetHashes.js : '' %>" defer></script>

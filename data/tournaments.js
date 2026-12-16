@@ -1,3 +1,13 @@
+/**
+ * Configured youth soccer tournaments scraped into `data/*_tournament_*.csv`.
+ *
+ * Key fields:
+ * - `id`: URL slug suffix (`/tournament-<id>`).
+ * - `startDate` / `endDate`: ISO `YYYY-MM-DD` dates used for chronological sorting and past-event status.
+ * - `platform`: Scraper adapter router (`'GotSport'`, `'TourneyCentral'`, or `'Exposure'`).
+ * - `url`: Portal schedule URL, or `null` for announcement mode (renders `.empty-state-card`,
+ *   suppresses AdSense via `noAds: true`, and emits a strict CSP block in `dist/_headers`).
+ */
 const CONFIG = require('./config.js');
 
 module.exports = [

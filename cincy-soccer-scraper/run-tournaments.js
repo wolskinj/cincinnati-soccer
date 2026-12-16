@@ -1,3 +1,7 @@
+/**
+ * Tournament pipeline orchestrator: `scrape-tournaments.js` -> `harvest-tournaments.js` -> `clean-tournaments.js`.
+ * CLI: `--list` (show configured events), `--headed` (interactive CAPTCHA mode), or tournament ID/name filters.
+ */
 const { spawnSync } = require('child_process');
 const path = require('path');
 const { parseTournamentArgs, printTournamentList } = require('./tournamentFilter.js');
@@ -40,7 +44,7 @@ function runTournamentPipeline() {
         console.log(`🎯 Targeting ${matchedTournaments.length} tournament(s):`);
         matchedTournaments.forEach(t => console.log(`   • ${t.name} (${t.id})`));
     } else {
-        console.log(`🎯 Targeting ALL ${matchedTournaments.length} active tournaments.`);
+        console.log(`🎯 Targeting ALL ${matchedTournaments.length} configured tournaments.`);
     }
     console.log("=======================================================");
 
@@ -58,6 +62,7 @@ function runTournamentPipeline() {
     console.log("   • Scraped Divisions: data/scraped_tournament_divisions.csv");
     console.log("   • Harvested Teams:   data/all_tournament_teams.csv");
     console.log("   • Cleaned Teams:     data/clean_tournament_teams.csv");
+    console.log("   • Master Teams:      data/clean_teams.csv (Tournament Play Only entries synced)");
     console.log("=======================================================\n");
 }
 

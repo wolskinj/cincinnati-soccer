@@ -1,3 +1,7 @@
+/**
+ * Unit tests for `../urlHelpers.js`: ReDoS-safe slug collapsing, legacy hyphenated slugs,
+ * disk vs. Pretty URL path formatting, age paths, and `.html` extension stripping.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 

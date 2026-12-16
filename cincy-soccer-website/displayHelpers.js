@@ -7,6 +7,7 @@ function extractNumericTuple(label) {
     return matches ? matches.map((n) => Number.parseInt(n, 10)) : [];
 }
 
+// Sort divisions numerically by extracted U-age tuple while placing High School brackets last.
 function sortAgeGroups(a, b) {
     const isHighA = String(a).toLowerCase().includes('high');
     const isHighB = String(b).toLowerCase().includes('high');
@@ -34,12 +35,13 @@ function formatAgeToken(rawAge) {
         return `U${rawAge.slice(1, 3)}/${rawAge.slice(3)}`;
     }
     if (/^U[0-9]{3}$/i.test(rawAge) && Number.parseInt(rawAge.slice(1, 3), 10) >= 10) {
-        // Unambiguous 3-digit combined like U1011 is 4 digits; leave 3-digit rare cases intact
+        // Leave ambiguous 3-digit tokens (e.g. U109) intact; 4-digit combined ages (e.g. U1011) are handled above
         return rawAge;
     }
     return rawAge.toUpperCase();
 }
 
+// Insert spaces/slashes into concatenated TourneyCentral flight labels (e.g., `BU1415Black` -> `BU14/15 Black`).
 function formatDivisionLabel(raw) {
     if (!raw || typeof raw !== 'string') return '';
     const trimmed = raw.trim();
@@ -55,6 +57,7 @@ function formatDivisionLabel(raw) {
     return trimmed;
 }
 
+// Extract `"City, ST"` locality/region for Schema.org PostalAddress, defaulting to `Cincinnati, OH`.
 function parseVenueAddress(cityStr) {
     const raw = typeof cityStr === 'string' ? cityStr.trim() : '';
     if (!raw) {
@@ -71,6 +74,7 @@ function parseVenueAddress(cityStr) {
     return { addressLocality: raw, addressRegion: 'OH' };
 }
 
+// Strict `<` comparison against local calendar `YYYY-MM-DD` keeps ongoing final-day events active.
 function isPastTournament(endDateStr, now = new Date()) {
     if (!endDateStr || typeof endDateStr !== 'string') return false;
     const trimmed = endDateStr.trim();

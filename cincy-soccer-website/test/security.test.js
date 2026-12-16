@@ -1,3 +1,7 @@
+/**
+ * Security, XSS escaping, and AdSense invariant tests for `../securityHelpers.js`, `partials/ad-slot.ejs`,
+ * `partials/head.ejs`, and all page + hub EJS templates using adversarial HTML/script/scheme payloads.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -35,8 +39,8 @@ test('safeJsonLd escapes closing script tags while remaining valid JSON', () => 
 });
 
 test('isSafeSearchUrl allows root-relative and http/https URLs but blocks //, backslash, and scheme bypasses', () => {
-    assert.equal(isSafeSearchUrl('/team-foo.html'), true);
-    assert.equal(isSafeSearchUrl('https://cincinnati.soccer/clubs.html'), true);
+    assert.equal(isSafeSearchUrl('/team-foo'), true);
+    assert.equal(isSafeSearchUrl('https://cincinnati.soccer/clubs'), true);
     assert.equal(isSafeSearchUrl('//evil.com/steal'), false);
     assert.equal(isSafeSearchUrl('/\\evil.com/steal'), false);
     assert.equal(isSafeSearchUrl('/\t/evil.com/steal'), false);
@@ -141,7 +145,6 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeSlug,
         makePagePath,
         makeAgePath,
-        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U11', label: 'Boys U11' }),
         sanitizeExternalUrl,
         escapeHtml,
@@ -186,7 +189,6 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeSlug,
         makePagePath,
         makeAgePath,
-        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
         formatDivisionLabel,
         leaguesConfig: [{ id: 'CPL', name: 'Cardinal Premier League' }],
@@ -232,7 +234,6 @@ test('EJS head, template, team_template, and tournament_template escape adversar
         makeSlug,
         makePagePath,
         makeAgePath,
-        makeFilename: (s) => `${makeSlug(s)}.html`,
         normalizeDivision: () => ({ gender: 'Boys', age: 'U10', label: 'Boys U10' }),
         formatDivisionLabel,
         parseVenueAddress,

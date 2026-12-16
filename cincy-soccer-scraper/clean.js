@@ -1,3 +1,8 @@
+/**
+ * League Pipeline Step 4: Standardizes club and team names across `data/all_teams.csv` using
+ * `data/ai_team_mappings.json`, `cincy-soccer-scraper/club_mappings.json`, `clubNormalizer.js`, and `data/teamCanonicalizer.js`.
+ * Output: atomically writes `data/clean_teams.csv` and reconciles drifted canonical club names in `data/ai_team_mappings.json`.
+ */
 const fs = require('fs');
 const path = require('path');
 const { buildCanonicalLookup } = require('./clubNormalizer');

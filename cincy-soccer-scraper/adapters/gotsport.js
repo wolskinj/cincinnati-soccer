@@ -1,5 +1,7 @@
 /**
- * GotSport Platform Adapter for Tournaments
+ * GotSport Platform Adapter for Tournaments.
+ * Contract: `discoverDivisions(page, tournament)` and `extractTeamsFromDivision(page, divisionName, tournamentId)`.
+ * Expects caller to have navigated `page` to `tournament.url` before invoking `discoverDivisions`.
  */
 
 async function discoverDivisions(page, tournament) {
@@ -40,10 +42,10 @@ async function extractTeamsFromDivision(page, divisionName, tournamentId) {
             const teamUrl = link.href;
             const teamName = link.innerText.trim();
             if (teamName && !uniqueTeams.has(teamUrl)) {
-                // Try to find club/location if present in sibling columns
+                // Extract club name from the 3rd table column when present (GotSport tables omit state)
                 const tr = link.closest('tr');
                 let clubName = '';
-                let state = '';
+                const state = '';
                 if (tr) {
                     const cells = Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim());
                     if (cells.length > 2) {

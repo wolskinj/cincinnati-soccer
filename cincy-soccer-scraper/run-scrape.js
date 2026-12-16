@@ -1,3 +1,7 @@
+/**
+ * League pipeline orchestrator: `scrape.js` -> `harvest.js` -> `ai-mapper.js` -> `clean.js`.
+ * CLI / Env: pass `--headed` (or `HEADLESS=false` / `HEADED=true`) for interactive Chrome CAPTCHA verification.
+ */
 const { spawnSync } = require('child_process');
 const path = require('path');
 

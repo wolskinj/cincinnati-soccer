@@ -1,3 +1,10 @@
+<%#
+    Shared detail page template serving three route families via `type`:
+    - `'club'`: uses `clubAbout`, `clubWebsite`, `teams`
+    - `'age'`: uses `divisionAbout`, `teams`
+    - `'league'`: uses `seasonInfo`, `seasonLink`, `leagueWebsite`, `leagueAbout`, `teams`
+    Security: Passes fail-closed `escapeHtmlFn` and `sanitizeExternalUrl` for `partials/header.ejs` `heroHtml`.
+-%>
 <!DOCTYPE html>
 <html lang="en">
 

@@ -1,3 +1,9 @@
+/**
+ * Static site generator for cincinnati.soccer (`npm run build`).
+ * Reads `data/` configs/CSVs, compiles EJS templates + hashed assets + SEO/Cloudflare edge files into `dist/`,
+ * and automatically invokes `verify_dist_metadata.js` and `validate_sitemap.js`.
+ * Guarded by `require.main === module` so pure helper functions can be unit-tested cleanly.
+ */
 const fs = require('fs-extra');
 const crypto = require('crypto');
 const csv = require('csv-parser');
@@ -25,6 +31,7 @@ const CONFIG = require(path.join(__dirname, '../data/config.js'));
 const CURRENT_SEASON = CONFIG.currentSeason;
 const ADSENSE_CONFIG = CONFIG.adsense || null;
 
+// Append 8-char SHA-256 hashes as `?v=` query params so `/assets/*` 24h edge caching safely busts on deploy.
 function hashAsset(relPath) {
     const fullPath = path.join(__dirname, relPath);
     if (!fs.existsSync(fullPath)) return '';
@@ -66,7 +73,7 @@ const sitemapUrls = [];
 function normalizeDivision(divisionString) {
     if (!divisionString) return { gender: 'Unknown', age: '', label: 'Unknown' };
 
-    // Format: 'BU9Premier', 'GU10Gold', 'BU1415Black'
+    // Format: 'BU9Premier', 'GU10Gold', 'BU1415Black' (extracts raw age token; displayHelpers.formatDivisionLabel formats display slashes)
     const tcMatch = divisionString.match(/^([BG])(U\d+(?:\/\d+)?)/i);
     if (tcMatch) {
         const gender = tcMatch[1].toUpperCase() === 'B' ? 'Boys' : 'Girls';
@@ -85,7 +92,7 @@ function normalizeDivision(divisionString) {
 
 // === MAIN FACTORY ===
 async function buildSite() {
-    console.log("🏭 Website Factory (Polished with Tournaments) starting...");
+    console.log("🏭 Website Factory starting...");
 
     // Reset Sitemap (add homepage first)
     sitemapUrls.length = 0;
@@ -102,6 +109,7 @@ async function buildSite() {
     });
 
     // 1. LOAD TOURNAMENT DATA BEFORE TOUCHING dist/
+    // Parsing both CSVs and checking collisions up front prevents partial/bad inputs from wiping a valid dist/.
     const tournamentDivisionsMap = {};
     const teamTournaments = {};
 
@@ -126,7 +134,7 @@ async function buildSite() {
                     if (!rawDivisions[key]) rawDivisions[key] = [];
                     rawDivisions[key].push(row);
 
-                    // Track team's tournament participation
+                    // Index by 3 keys (raw, canonical normalized key, slug) to reconcile league vs. tournament naming.
                     const teamName = row.TEAM_NAME;
                     const normKey = getNormalizedTeamKey(teamName, row.CLUB, clubAliasesMap);
                     const slugKey = makeSlug(teamName);
@@ -185,6 +193,8 @@ async function buildSite() {
             .on('data', (row) => {
                 if (!row.TEAM_NAME) return;
 
+                // Team slug collisions warn and merge into alternateNames (preserving legacy 301s);
+                // club slug collisions fail the build loudly to prevent overwriting a club page.
                 const teamSlug = makeSlug(row.TEAM_NAME);
                 if (!teamGroups[teamSlug]) {
                     teamGroups[teamSlug] = {
@@ -271,13 +281,13 @@ async function buildSite() {
     await generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups, TOURNAMENTS_CONFIG);
     await generateNotFoundPage();
 
-    // 5. GENERATE SEO FILES & HEADERS
+    // 5. GENERATE SEO FILES, HEADERS & REDIRECTS
     generateSitemap();
     generateRobotsTxt();
     generateHeaders(emptyTournamentSlugs);
     generateRedirects(teamGroups, clubGroups);
 
-    // 6. VERIFY METADATA, FAVICONS & SITEMAP ACROSS ALL GENERATED PAGES
+    // 6. VERIFY METADATA, SECURITY, ADSENSE, HEADERS & SITEMAP
     require('./verify_dist_metadata.js');
     require('./validate_sitemap.js');
 }
@@ -399,6 +409,7 @@ async function generateTeamPages(teamGroups, teamTournaments) {
     console.log(`✅ TEAM pages generated.`);
 }
 
+// Returns `{ joined, last }` for non-Oxford `"A, B and C"` lists; callers guard `items.length > 1`.
 function splitListForGrammar(items) {
     const listCopy = [...items];
     const last = listCopy.pop() || '';
@@ -795,7 +806,7 @@ function formatLeagueSummary(leaguesData) {
 }
 
 async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups, tournamentsData) {
-    console.log("🏠 Building Dashboard Homepage...");
+    console.log("🏠 Building Homepage, Directory Hubs & Search Index...");
     const homeTemplatePath = HOMEPAGE_TEMPLATE;
 
     // AGE Links
@@ -880,7 +891,7 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
     const leaguesPath = path.join(__dirname, 'leagues_template.ejs');
     const leaguesHtml = await ejs.renderFile(leaguesPath, { 
         title: "Cincinnati Soccer Leagues",
-        description: "Discover local and regional youth soccer leagues operating in Greater Cincinnati, including CPL, BPYSL, OSSL, and CvC.",
+        description: "Discover local and regional youth soccer leagues operating in Greater Cincinnati, including CPL, BPYSL, and OSSL.",
         canonicalUrl: `${DOMAIN}/leagues`,
         type: "leagues",
         leaguesData, adsense: ADSENSE_CONFIG, assetHashes: ASSET_HASHES, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
@@ -987,7 +998,7 @@ async function generateNotFoundPage() {
 }
 
 function getPriorityAndFreq(url) {
-    if (url === '' || url === 'index' || url === 'index.html') return { priority: '1.0', freq: 'daily' };
+    if (url === '' || url === 'index') return { priority: '1.0', freq: 'daily' };
     if (['clubs', 'ages', 'leagues', 'tournaments'].includes(url)) return { priority: '0.9', freq: 'daily' };
     if (url.startsWith('club-') || url.startsWith('league-') || url.startsWith('tournament-')) return { priority: '0.8', freq: 'weekly' };
     if (url.startsWith('boys-') || url.startsWith('girls-')) return { priority: '0.7', freq: 'weekly' };
@@ -1044,6 +1055,7 @@ Sitemap: ${DOMAIN}/sitemap.xml
     console.log("✅ Robots.txt created.");
 }
 
+// Build per-route CSP strings; strict ad-free routes omit AdSense & unsafe-inline scripts while keeping Cloudflare Web Analytics.
 function buildCsp({ allowAdSenseScripts, allowInlineStyle }) {
     const scriptSrc = allowAdSenseScripts
         ? "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
@@ -1074,6 +1086,8 @@ function buildCsp({ allowAdSenseScripts, allowInlineStyle }) {
 }
 
 // === CLOUDFLARE HEADERS GENERATOR ===
+// Ad-free extensionless routes use `! Content-Security-Policy` to detach inherited `/*` headers before applying strict CSP.
+// `legalCsp` allows inline styles for third-party Termly HTML; `strictNoAdsCsp` enforces `style-src 'self'`.
 function generateHeaders(emptyTournamentSlugs = []) {
     console.log("🛡️ Generating Cloudflare _headers...");
     const contentCsp = buildCsp({ allowAdSenseScripts: true, allowInlineStyle: true });
@@ -1113,6 +1127,8 @@ function generateHeaders(emptyTournamentSlugs = []) {
 }
 
 // === CLOUDFLARE REDIRECTS GENERATOR ===
+// Emits 301 pairs (extensionless + `.html`) for historical double/trailing-hyphen slugs and merged team alternateNames.
+// Unchanged `.html` -> extensionless redirects are handled automatically by Cloudflare Pages Pretty URLs.
 function generateRedirects(teamGroups = {}, clubGroups = {}) {
     console.log("🔀 Generating Cloudflare _redirects...");
     const legacyRules = [];

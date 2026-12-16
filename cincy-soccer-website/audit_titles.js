@@ -1,3 +1,7 @@
+/**
+ * Standalone recursive `<title>` length audit across `cincy-soccer-website/dist/` (enforces `<= 60` chars).
+ * Run manually via `node cincy-soccer-website/audit_titles.js` and automatically in GitHub Actions CI.
+ */
 const fs = require('fs');
 const path = require('path');
 const { decodeBasicEntities } = require('./securityHelpers');

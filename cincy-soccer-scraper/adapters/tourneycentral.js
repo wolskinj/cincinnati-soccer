@@ -1,5 +1,7 @@
 /**
- * TourneyCentral Platform Adapter for Tournaments
+ * TourneyCentral Platform Adapter for Tournaments.
+ * Contract: `discoverDivisions(page, tournament)` and `extractTeamsFromDivision(page, divisionName, tournamentId)`.
+ * Tries lightweight HTTPS `/fmt/team_file.txt` (upgrading `http:` -> `https:`) before falling back to page DOM.
  */
 const https = require('https');
 
@@ -50,7 +52,7 @@ async function discoverDivisions(page, tournament) {
         console.log(`   ⚠️ TourneyCentral txt fetch error: ${e.message}`);
     }
 
-    // Fallback: evaluate DOM links
+    // Fallback: read division options from select[name="t_div"] dropdown
     return await page.evaluate((tournamentId, siteOrigin) => {
         const results = [];
         const select = document.querySelector('select[name="t_div"]');
@@ -86,7 +88,7 @@ async function extractTeamsFromDivision(page, divisionName, tournamentId) {
                 let clubName = italicEl ? italicEl.innerText.trim() : '';
                 let locationText = teamCell.innerText.replace(teamName, '').replace(clubName, '').trim();
 
-                // If no bold element, attempt regex on cell text
+                // If no bold element, split cell text by newline (line 1 = team, line 2 = club)
                 if (!teamName) {
                     const lines = teamCell.innerText.split('\n').map(l => l.trim()).filter(Boolean);
                     if (lines.length >= 1) teamName = lines[0];
@@ -99,6 +101,7 @@ async function extractTeamsFromDivision(page, divisionName, tournamentId) {
                         division: currentDiv,
                         team: teamName,
                         clubRaw: clubName,
+                        // Heuristic tri-state extraction scoped to local OH/KY/IN tournament regions
                         state: locationText.includes('OH') ? 'OH' : (locationText.includes('KY') ? 'KY' : (locationText.includes('IN') ? 'IN' : '')),
                         scheduleLink: window.location.href,
                         platform: 'TourneyCentral'

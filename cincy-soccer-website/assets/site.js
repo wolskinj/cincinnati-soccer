@@ -1,6 +1,13 @@
+/**
+ * Client runtime for cincinnati.soccer:
+ * - Lazy global search (`/search-index.json`) with accessible ARIA combobox navigation
+ * - Declarative in-page directory/table filtering (`[data-filter-target]`)
+ * - Centralized AdSense slot pushing and IntersectionObserver lazy loading
+ */
 (() => {
     const MAX_SEARCH_RESULTS = 10;
 
+    // Mirrors server-side `securityHelpers.isSafeSearchUrl`; keep both allowlists in sync.
     function isSafeUrl(url) {
         if (typeof url !== 'string') return false;
         const trimmed = url.trim();
@@ -27,6 +34,7 @@
         let fetchPromise = null;
         let activeOptionIndex = -1;
 
+        // Reset fetchPromise on error so transient failures can retry on next focus/input.
         function ensureIndexLoaded() {
             if (searchIndex) return Promise.resolve(searchIndex);
             if (!fetchPromise) {
@@ -87,6 +95,7 @@
 
             if (shown.length > 0) {
                 shown.forEach((item, idx) => {
+                    // Build result DOM via createElement/textContent/isSafeUrl (never innerHTML) to prevent XSS.
                     const link = document.createElement('a');
                     link.id = `search-opt-${idx}`;
                     link.className = 'search-item';
@@ -153,6 +162,7 @@
                 return;
             }
             const index = await ensureIndexLoaded();
+            // Discard stale async results if the user changed the query while fetching.
             if (searchInput.value.toLowerCase().trim() !== query) return;
 
             const matches = index.filter((item) => {
@@ -165,6 +175,7 @@
             renderResults(matches, query);
         }
 
+        // Preload index on first focus; drive live ARIA combobox filtering on input.
         searchInput.addEventListener('focus', () => {
             void ensureIndexLoaded();
         }, { once: true });
@@ -203,6 +214,10 @@
         });
     }
 
+    /**
+     * Binds `[data-filter-target]` inputs to filter child `[data-filter-item]` cards,
+     * hide mid-list `[data-hide-on-filter]` ad slots while searching, and update `[data-filter-empty]`.
+     */
     function initPageFilters() {
         const filterInputs = document.querySelectorAll('[data-filter-target]');
         filterInputs.forEach((input) => {
@@ -248,6 +263,10 @@
         });
     }
 
+    /**
+     * Initializes manual AdSense `<ins class="adsbygoogle">` slots cleanly without inline script blocks.
+     * Eager slots push on DOMContentLoaded; `[data-ad-lazy="true"]` slots wait for IntersectionObserver (600px margin).
+     */
     function initAdSlots() {
         const slots = document.querySelectorAll('ins.adsbygoogle[data-ad-slot]');
         if (slots.length === 0) return;

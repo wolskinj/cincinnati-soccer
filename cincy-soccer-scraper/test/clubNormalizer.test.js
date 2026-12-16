@@ -1,3 +1,6 @@
+/**
+ * Unit tests for `clubNormalizer.js` stem expansion, canonical club selection, and alias clustering.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

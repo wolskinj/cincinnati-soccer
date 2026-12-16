@@ -2,6 +2,7 @@
  * Security helpers for static HTML / JSON-LD / client search output.
  */
 
+// Fail closed on non-HTTP(S) schemes (blocks `javascript:`, `data:`, protocol-relative URLs, etc.).
 function sanitizeExternalUrl(url) {
     if (typeof url !== 'string') return '';
     const trimmed = url.trim();
@@ -17,6 +18,7 @@ function sanitizeExternalUrl(url) {
     }
 }
 
+// Escape `<`, `>`, `&`, and Unicode line terminators so JSON-LD never breaks out of `<script>`.
 function safeJsonLd(data) {
     return JSON.stringify(data, null, 2)
         .replace(/</g, '\\u003c')
@@ -26,6 +28,7 @@ function safeJsonLd(data) {
         .replace(/\u2029/g, '\\u2029');
 }
 
+// Allow safe root-relative or http(s) URLs; mirrored client-side as `isSafeUrl` in `assets/site.js` (keep in sync).
 function isSafeSearchUrl(url) {
     if (typeof url !== 'string') return false;
     const trimmed = url.trim();
@@ -44,6 +47,7 @@ function isSafeSearchUrl(url) {
     }
 }
 
+// Decode `&amp;` last so double-encoded strings (e.g., `&amp;lt;`) are never over-decoded.
 function decodeBasicEntities(str) {
     return String(str || '')
         .replace(/&#39;|&#x27;/gi, "'")

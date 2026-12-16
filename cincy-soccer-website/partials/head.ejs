@@ -33,7 +33,6 @@ let defaultOgImage = (typeof type !== 'undefined' && (type === 'tournament' || t
 let shareImage = typeof ogImage !== 'undefined' && ogImage ? ogImage : defaultOgImage;
 let shareImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? ogImageAlt : (metaTitle + " - Cincinnati Youth Soccer");
 let modDate = typeof isoDate !== 'undefined' && isoDate ? isoDate : new Date().toISOString();
-let activeSeason = typeof currentSeason !== 'undefined' && currentSeason ? currentSeason : 'Fall 2026';
 %>
 <!-- 1. Critical Character Encoding & Viewport -->
 <meta charset="UTF-8">
@@ -46,6 +45,13 @@ let activeSeason = typeof currentSeason !== 'undefined' && currentSeason ? curre
 <meta name="theme-color" content="#002147">
 
 <!-- 3. Stylesheet & Asynchronous Third-Party Scripts -->
+<%#
+    Asset & AdSense loading invariants (enforced by verify_dist_metadata.js):
+    - Append `?v=<8-char hash>` on CSS/JS so `/assets/*` 24h edge cache safely busts on deploy.
+    - Keep `data-overlays="bottom"` paired with 110px mobile footer clearance in `site.css`.
+    - Use `dns-prefetch` to `googleads.g.doubleclick.net`; forbid AdSense `preconnect` to protect cellular LCP.
+    - Suppress AdSense completely when `noAds` is true (`/404`, legal pages, announcement tournaments).
+%>
 <link rel="stylesheet" href="/assets/site.css<%= (typeof assetHashes !== 'undefined' && assetHashes && assetHashes.css) ? '?v=' + assetHashes.css : '' %>">
 <% if (typeof noAds === 'undefined' || !noAds) {
     const adClientId = (typeof adsense !== 'undefined' && adsense && adsense.client) ? adsense.client : 'ca-pub-7915021068737339';

@@ -1,3 +1,8 @@
+/**
+ * Tournament Pipeline Step 1: Scouts division links for active tournaments in `data/tournaments.js` (`url: null` skipped).
+ * Output: incrementally merges refreshed divisions into `data/scraped_tournament_divisions.csv`.
+ * CLI / Env: `--list`, `--headed` (`HEADLESS=false` / `HEADED=true`), or tournament filters via `tournamentFilter.js`.
+ */
 const fs = require('fs');
 const path = require('path');
 

@@ -1,3 +1,7 @@
+/**
+ * Unit tests for pure helpers exported from `../build.js` (titles, league summary grammar, `buildCsp`,
+ * narrative builders, and `?v=` asset hashing). Note: `_headers` detach blocks are verified by `verify_dist_metadata.js`.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
