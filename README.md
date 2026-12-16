@@ -7,14 +7,14 @@ A data pipeline and static website generator that aggregates youth soccer team s
 This project is divided into three main components:
 
 1. **`cincy-soccer-scraper/`**: Puppeteer-based scraper that extracts raw division and team data from local league websites (CPL, BPYSL, OSSL, etc.). Includes an AI-assisted mapping module (`ai-mapper.js`) to intelligently clean team names and extract club associations.
-2. **`data/`**: The central source of truth. Contains league definitions (`leagues.js`), club metadata (`clubs.js`), scraped raw teams (`all_teams.csv`), AI team mappings (`ai_team_mappings.json`), and the cleaned team master file (`clean_teams.csv`).
+2. **`data/`**: The central source of truth. Contains league definitions (`leagues.js`), curated club metadata (`clubs.json`), scraped raw teams (`all_teams.csv`), AI team mappings (`ai_team_mappings.json`), and the cleaned team master file (`clean_teams.csv`).
 3. **`cincy-soccer-website/`**: A Node.js static site generator that uses EJS templates to compile `clean_teams.csv` into an optimized, SEO-friendly static website deployed to Cloudflare Pages.
 
 ---
 
 ## 🚀 Quick Start / Cheat Sheet
 
-You can control the entire project directly from the root directory using simple NPM commands.
+Requires **Node.js 24** (see `.nvmrc` and `"engines"` in `package.json`). You can control the entire project directly from the root directory using simple NPM commands.
 
 ### 1. Setup (First time only)
 Install dependencies across root, scraper, and website components:
@@ -74,19 +74,23 @@ npm run scrape:tournaments -- summer party
 
 ### Other Commands
 
+- **`npm test`**: Runs unit tests in `cincy-soccer-scraper` plus data validation (`validate.js`) and unit tests in `cincy-soccer-website`.
+- **`npm run scrape:headed`**: Runs the league scraper in interactive headed Chrome mode when upstream sites (e.g., GotSport) require manual CAPTCHA resolution.
 - **`npm run scrape:tournaments`**: Dedicated tournament pipeline (scout -> harvest -> clean).
 - **`npm run map-teams`**: Runs *only* the AI team mapper step independently (useful if you want to re-process `all_teams.csv` without scraping again).
 - **`npm run generate-clubs`**: Standalone AI script to generate fresh "about" descriptions for all standardized clubs in the database.
-- **`npm run build`**: Compiles `data/clean_teams.csv` into static HTML files inside `cincy-soccer-website/dist`.
-- **`npm run deploy`**: Deploys `cincy-soccer-website/dist` live to Cloudflare Pages.
-- **`npm run publish-all`**: Scrapes fresh league & tournament data, compiles the static site, and deploys to Cloudflare Pages in one automated command.
+- **`npm run confirm-websites`**: Verifies club website URLs in `data/clubs.json`.
+- **`npm run build`**: Runs `validate.js`, unit tests, static site compilation (`cincy-soccer-website/dist`), `verify_dist_metadata.js`, and `validate_sitemap.js`.
+- **`node cincy-soccer-website/audit_titles.js`**: Scans generated HTML files in `dist/` to ensure `<title>` tags stay within 60 characters.
+- **`npm run deploy`**: Deploys `cincy-soccer-website/dist` live to Cloudflare Pages. Enforces a clean git working tree (no `--commit-dirty=true`), so commit any updated `data/*.csv` files after scraping before deploying.
+- **`npm run publish-all`**: Chains `scrape`, `scrape:tournaments`, `build`, and `deploy` (commit tracked `data/*.csv` changes before running `npm run deploy` if scraping modified them).
 
 ---
 
 ## 📁 Key Files & Directories
 
 - `data/leagues.js`: League definitions and target scraper URLs.
-- `data/clubs.js`: Featured club metadata and about descriptions for website pages.
+- `data/clubs.json`: Featured club metadata, verified URLs, and about descriptions for website pages.
 - `data/ai_team_mappings.json`: Persistent JSON cache of AI-cleaned team and club mappings.
 - `cincy-soccer-scraper/club_mappings.json`: Known club name aliases used as reference context for AI mapping and regex fallbacks.
 - `cincy-soccer-scraper/ai-mapper.js`: Batch processing script that interfaces with Gemini API.

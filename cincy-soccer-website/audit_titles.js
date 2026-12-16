@@ -4,6 +4,19 @@ const { decodeBasicEntities } = require('./securityHelpers');
 
 const DIST_DIR = path.join(__dirname, 'dist');
 
+function collectHtmlFiles(dir, results = []) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            collectHtmlFiles(fullPath, results);
+        } else if (entry.isFile() && entry.name.endsWith('.html')) {
+            results.push(fullPath);
+        }
+    }
+    return results;
+}
+
 function auditTitles() {
     if (!fs.existsSync(DIST_DIR)) {
         console.error("dist/ directory not found. Run npm run build first.");
@@ -11,20 +24,21 @@ function auditTitles() {
         return;
     }
 
-    const files = fs.readdirSync(DIST_DIR).filter(f => f.endsWith('.html'));
+    const files = collectHtmlFiles(DIST_DIR);
     let over60Count = 0;
     let over65Count = 0;
     const longTitles = [];
 
-    files.forEach(file => {
-        const html = fs.readFileSync(path.join(DIST_DIR, file), 'utf8');
+    files.forEach(filePath => {
+        const html = fs.readFileSync(filePath, 'utf8');
         const match = html.match(/<title>(.*?)<\/title>/i);
         if (match) {
             const title = decodeBasicEntities(match[1]);
             if (title.length > 60) {
+                const relPath = path.relative(DIST_DIR, filePath).replace(/\\/g, '/');
                 over60Count++;
                 if (title.length > 65) over65Count++;
-                longTitles.push({ file, length: title.length, title });
+                longTitles.push({ file: relPath, length: title.length, title });
             }
         }
     });

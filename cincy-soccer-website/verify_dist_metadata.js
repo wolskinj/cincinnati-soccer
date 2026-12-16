@@ -49,9 +49,9 @@ function checkFileMetadata(filePath) {
     }
 
     // Check internal anchor links do not retain .html suffixes or javascript: URLs
-    const anchorMatches = [...html.matchAll(/<a\b[^>]*\bhref\s*=\s*"([^"]+)"/gi)];
+    const anchorMatches = [...html.matchAll(/<a\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)];
     for (const match of anchorMatches) {
-        const href = match[1].trim();
+        const href = (match[1] || match[2] || '').trim();
         if (!href) continue;
         if (/^javascript:/i.test(href)) {
             issues.push(`Disallowed javascript: href found: ${href}`);
@@ -245,11 +245,10 @@ function verifyAllDistFiles() {
     const emptyTournamentRoutes = [];
     files.forEach(filePath => {
         const { relPath, issues } = checkFileMetadata(filePath);
-        const normRel = relPath.replace(/\\/g, '/');
-        if (normRel.startsWith('tournament-') && normRel.endsWith('.html')) {
+        if (relPath.startsWith('tournament-') && relPath.endsWith('.html')) {
             const html = fs.readFileSync(filePath, 'utf8');
             if (html.includes('empty-state-card')) {
-                emptyTournamentRoutes.push(`/${normRel.slice(0, -'.html'.length)}`);
+                emptyTournamentRoutes.push(`/${relPath.slice(0, -'.html'.length)}`);
             }
         }
         if (issues.length > 0) {
