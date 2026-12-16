@@ -46,11 +46,10 @@ let activeSeason = typeof currentSeason !== 'undefined' && currentSeason ? curre
 <meta name="theme-color" content="#002147">
 
 <!-- 3. Stylesheet & Asynchronous Third-Party Scripts -->
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css<%= (typeof assetHashes !== 'undefined' && assetHashes && assetHashes.css) ? '?v=' + assetHashes.css : '' %>">
 <% if (typeof noAds === 'undefined' || !noAds) { %>
-<link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
 <link rel="dns-prefetch" href="https://googleads.g.doubleclick.net">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7915021068737339" crossorigin="anonymous"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7915021068737339" data-overlays="bottom" crossorigin="anonymous"></script>
 <% } %>
 
 <!-- 4. Favicons & Web App Manifest -->

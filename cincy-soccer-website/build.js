@@ -1,4 +1,5 @@
 const fs = require('fs-extra');
+const crypto = require('crypto');
 const csv = require('csv-parser');
 const ejs = require('ejs');
 const path = require('path');
@@ -22,6 +23,17 @@ const isoDate = d.toISOString();
 
 const CONFIG = require(path.join(__dirname, '../data/config.js'));
 const CURRENT_SEASON = CONFIG.currentSeason;
+const ADSENSE_CONFIG = CONFIG.adsense || null;
+
+function hashAsset(relPath) {
+    const fullPath = path.join(__dirname, relPath);
+    if (!fs.existsSync(fullPath)) return '';
+    return crypto.createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex').slice(0, 8);
+}
+const ASSET_HASHES = {
+    css: hashAsset('assets/site.css'),
+    js: hashAsset('assets/site.js')
+};
 const LEAGUES_CONFIG = require(path.join(__dirname, '../data/leagues.js'));
 const TOURNAMENTS_CONFIG = require(path.join(__dirname, '../data/tournaments.js'));
 const CLUBS_CONFIG = require(path.join(__dirname, '../data/clubs.json'));
@@ -255,14 +267,14 @@ async function buildSite() {
     await generatePages(ageGroups, 'age');
     await generatePages(clubGroups, 'club');
     await generateLeaguePages(leagueGroups);
-    await generateTournamentPages(TOURNAMENTS_CONFIG, tournamentDivisionsMap);
+    const emptyTournamentSlugs = await generateTournamentPages(TOURNAMENTS_CONFIG, tournamentDivisionsMap);
     await generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups, TOURNAMENTS_CONFIG);
     await generateNotFoundPage();
 
     // 5. GENERATE SEO FILES & HEADERS
     generateSitemap();
     generateRobotsTxt();
-    generateHeaders();
+    generateHeaders(emptyTournamentSlugs);
     generateRedirects(teamGroups, clubGroups);
 
     // 6. VERIFY METADATA, FAVICONS & SITEMAP ACROSS ALL GENERATED PAGES
@@ -364,6 +376,8 @@ async function generateTeamPages(teamGroups, teamTournaments) {
             isoDate: isoDate,
             currentSeason: CURRENT_SEASON,
             currentYear: CURRENT_YEAR,
+            adsense: ADSENSE_CONFIG,
+            assetHashes: ASSET_HASHES,
             teamRows: rows,
             tournaments: teamTourneys,
             makeSlug: makeSlug,
@@ -579,6 +593,8 @@ async function generatePages(groups, type) {
             isoDate: isoDate,
             currentSeason: CURRENT_SEASON,
             currentYear: CURRENT_YEAR,
+            adsense: ADSENSE_CONFIG,
+            assetHashes: ASSET_HASHES,
             teams: teams,
             seasonInfo: null,
             seasonLink: null,
@@ -628,6 +644,8 @@ async function generateLeaguePages(leagueGroups) {
             isoDate: isoDate,
             currentSeason: CURRENT_SEASON,
             currentYear: CURRENT_YEAR,
+            adsense: ADSENSE_CONFIG,
+            assetHashes: ASSET_HASHES,
             teams: teams,
             seasonName: season,
             seasonDetails: `Listing includes ${teams.length} teams found in our latest scan.`,
@@ -695,6 +713,8 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
         isoDate: isoDate,
         currentSeason: CURRENT_SEASON,
         currentYear: CURRENT_YEAR,
+        adsense: ADSENSE_CONFIG,
+        assetHashes: ASSET_HASHES,
         tournamentsData: sortedTournaments,
         makeSlug: makeSlug,
         makePagePath: makePagePath,
@@ -707,12 +727,18 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
     fs.writeFileSync(`${OUTPUT_DIR}/${hubFilename}`, hubHtml);
     sitemapUrls.push(hubSlug);
 
+    const emptyTournamentSlugs = [];
+
     // 2. Generate Individual Tournament Event Pages (/tournament-[id] -> dist/tournament-[id].html)
     for (const t of sortedTournaments) {
         const slug = `tournament-${t.id}`;
         const filename = `${slug}.html`;
         const canonicalUrl = `${DOMAIN}/${slug}`;
         const divisionsList = tournamentDivisionsMap[t.id] || [];
+        const isEmptyTournament = divisionsList.length === 0;
+        if (isEmptyTournament) {
+            emptyTournamentSlugs.push(slug);
+        }
         const pageTitle = formatTournamentTitle(t);
         const hostStr = t.hostClub ? `Hosted by ${t.hostClub}. ` : '';
         const description = `Schedules, participating teams, and division brackets for ${t.name} (${t.dates}) in Greater Cincinnati. ${hostStr}Track local team flights on cincinnati.soccer.`;
@@ -722,6 +748,7 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
             description: description,
             canonicalUrl: canonicalUrl,
             type: 'tournament',
+            noAds: isEmptyTournament,
             ogImage: `${DOMAIN}/assets/hub-tournaments-og.jpg`,
             ogImageAlt: `${t.name} - Cincinnati Youth Soccer Tournament`,
             domain: DOMAIN,
@@ -729,6 +756,8 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
             isoDate: isoDate,
             currentSeason: CURRENT_SEASON,
             currentYear: CURRENT_YEAR,
+            adsense: ADSENSE_CONFIG,
+            assetHashes: ASSET_HASHES,
             tournament: t,
             divisionsList: divisionsList,
             makeSlug: makeSlug,
@@ -748,6 +777,7 @@ async function generateTournamentPages(tournamentsData, tournamentDivisionsMap) 
     }
 
     console.log("✅ TOURNAMENT pages generated.");
+    return emptyTournamentSlugs;
 }
 
 function formatLeagueSummary(leaguesData) {
@@ -808,6 +838,8 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
         isoDate: isoDate,
         currentSeason: CURRENT_SEASON,
         currentYear: CURRENT_YEAR,
+        adsense: ADSENSE_CONFIG,
+        assetHashes: ASSET_HASHES,
         domain: DOMAIN,
         sanitizeExternalUrl: sanitizeExternalUrl,
         safeJsonLd: safeJsonLd
@@ -823,7 +855,7 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
         description: "Explore all youth soccer clubs in the Greater Cincinnati area, including team counts and league affiliations.",
         canonicalUrl: `${DOMAIN}/clubs`,
         type: "clubs",
-        clubsGroups, clubCounts, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
+        clubsGroups, clubCounts, adsense: ADSENSE_CONFIG, assetHashes: ASSET_HASHES, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
         sanitizeExternalUrl, safeJsonLd
     }, { cache: true });
     fs.writeFileSync(`${OUTPUT_DIR}/clubs.html`, clubsHtml);
@@ -834,7 +866,7 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
         description: "Browse youth soccer divisions by age group and gender across Cincinnati.",
         canonicalUrl: `${DOMAIN}/ages`,
         type: "ages",
-        boysGroups, girlsGroups, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
+        boysGroups, girlsGroups, adsense: ADSENSE_CONFIG, assetHashes: ASSET_HASHES, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
         sanitizeExternalUrl, safeJsonLd
     }, { cache: true });
     fs.writeFileSync(`${OUTPUT_DIR}/ages.html`, agesHtml);
@@ -845,7 +877,7 @@ async function generateHomepage(ageGroups, clubGroups, leagueGroups, teamGroups,
         description: "Discover local and regional youth soccer leagues operating in Greater Cincinnati, including CPL, BPYSL, OSSL, and CvC.",
         canonicalUrl: `${DOMAIN}/leagues`,
         type: "leagues",
-        leaguesData, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
+        leaguesData, adsense: ADSENSE_CONFIG, assetHashes: ASSET_HASHES, makeSlug, makePagePath, makeAgePath, lastUpdated: formattedDate, isoDate, currentSeason: CURRENT_SEASON, currentYear: CURRENT_YEAR, domain: DOMAIN,
         sanitizeExternalUrl, safeJsonLd
     }, { cache: true });
     fs.writeFileSync(`${OUTPUT_DIR}/leagues.html`, leaguesHtml);
@@ -937,6 +969,7 @@ async function generateNotFoundPage() {
         isoDate: isoDate,
         currentSeason: CURRENT_SEASON,
         currentYear: CURRENT_YEAR,
+        assetHashes: ASSET_HASHES,
         makeSlug: makeSlug,
         makePagePath: makePagePath,
         makeAgePath: makeAgePath,
@@ -1010,13 +1043,13 @@ function buildCsp({ allowAdSenseScripts, allowInlineStyle }) {
         ? "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
         : "script-src 'self'";
     const connectSrc = allowAdSenseScripts
-        ? "connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://stats.g.doubleclick.net https://cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
+        ? "connect-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://cloudflareinsights.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
         : "connect-src 'self'";
     const frameSrc = allowAdSenseScripts
-        ? "frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.safeframe.googlesyndication.com https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
+        ? "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google"
         : "frame-src 'none'";
     const imgSrc = allowAdSenseScripts
-        ? "img-src 'self' data: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://*.adtrafficquality.google"
+        ? "img-src 'self' data: https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://www.google.com https://*.adtrafficquality.google"
         : "img-src 'self' data:";
     const styleSrc = allowInlineStyle ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'";
 
@@ -1035,11 +1068,15 @@ function buildCsp({ allowAdSenseScripts, allowInlineStyle }) {
 }
 
 // === CLOUDFLARE HEADERS GENERATOR ===
-function generateHeaders() {
+function generateHeaders(emptyTournamentSlugs = []) {
     console.log("🛡️ Generating Cloudflare _headers...");
     const contentCsp = buildCsp({ allowAdSenseScripts: true, allowInlineStyle: true });
-    const strict404Csp = buildCsp({ allowAdSenseScripts: false, allowInlineStyle: false });
+    const strictNoAdsCsp = buildCsp({ allowAdSenseScripts: false, allowInlineStyle: false });
     const legalCsp = buildCsp({ allowAdSenseScripts: false, allowInlineStyle: true });
+
+    const emptyTournamentRules = emptyTournamentSlugs
+        .map(slug => `/${slug}\n  ! Content-Security-Policy\n  Content-Security-Policy: ${strictNoAdsCsp}`)
+        .join('\n\n');
 
     const content = `/*
   Content-Security-Policy: ${contentCsp}
@@ -1052,7 +1089,7 @@ function generateHeaders() {
 
 /404
   ! Content-Security-Policy
-  Content-Security-Policy: ${strict404Csp}
+  Content-Security-Policy: ${strictNoAdsCsp}
 
 /privacy-policy
   ! Content-Security-Policy
@@ -1060,7 +1097,7 @@ function generateHeaders() {
 
 /cookie-policy
   ! Content-Security-Policy
-  Content-Security-Policy: ${legalCsp}
+  Content-Security-Policy: ${legalCsp}${emptyTournamentRules ? `\n\n${emptyTournamentRules}` : ''}
 
 /assets/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

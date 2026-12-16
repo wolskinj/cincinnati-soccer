@@ -30,6 +30,14 @@
                     <% }); %>
                 </div>
 
+                <%- include('partials/ad-slot', {
+                    variant: 'list-mid',
+                    slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                    lazy: false,
+                    hideOnFilter: false,
+                    gridSpan: false
+                }) %>
+
                 <h3 class="directory-subhead">Girls</h3>
                 <div class="link-grid">
                     <% girlsGroups.forEach(function(g) {

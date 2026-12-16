@@ -37,7 +37,7 @@
             <div id="tournament-filter-empty" class="filter-empty-state" role="status" aria-live="polite" hidden></div>
 
             <div class="tournaments-list" id="tournament-list">
-                <% tournamentsData.forEach(function(t) {
+                <% tournamentsData.forEach(function(t, idx) {
                     const tournamentUrl = `/tournament-${t.id}`;
                     const venueNames = t.venues ? t.venues.map(v => v.name).join(', ') : 'Cincinnati, OH';
                     const safeUrl = typeof sanitizeExternalUrl === 'function' ? sanitizeExternalUrl(t.url) : '';
@@ -83,8 +83,26 @@
                         <% } %>
                     </div>
                 </article>
+                <% if (tournamentsData.length >= 2 && idx === 1) { %>
+                    <%- include('partials/ad-slot', {
+                        variant: 'list-mid',
+                        slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                        lazy: false,
+                        hideOnFilter: true,
+                        gridSpan: false
+                    }) %>
+                <% } %>
                 <% }); %>
             </div>
+            <% if (tournamentsData.length < 2) { %>
+                <%- include('partials/ad-slot', {
+                    variant: 'list-mid',
+                    slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.listMid : '',
+                    lazy: false,
+                    hideOnFilter: false,
+                    gridSpan: false
+                }) %>
+            <% } %>
         </main>
     </div>
 

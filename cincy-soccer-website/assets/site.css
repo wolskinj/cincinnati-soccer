@@ -1405,4 +1405,107 @@ footer a:hover {
     .not-found-links {
         grid-template-columns: 1fr;
     }
+
+    .directory-container {
+        padding: 0 14px;
+    }
+
+    .directory-section {
+        padding: 22px 14px;
+    }
+}
+
+/* AD SLOTS (FIXED-HEIGHT ZERO-CLS BOUNDARIES) */
+.ad-slot {
+    margin: 36px auto;
+    text-align: center;
+    max-width: 100%;
+    clear: both;
+}
+
+.ad-slot--grid-span {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 16px auto;
+}
+
+.ad-slot__label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 6px;
+}
+
+.ad-slot__frame {
+    margin: 0 auto;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    contain: layout style;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+}
+
+.ad-slot .adsbygoogle {
+    display: inline-block;
+    max-width: 100%;
+}
+
+.ad-slot--home-footer .ad-slot__frame,
+.ad-slot--list-footer .ad-slot__frame,
+.ad-unit--home-footer,
+.ad-unit--list-footer {
+    width: 320px;
+    height: 100px;
+}
+
+.ad-slot--team-primary .ad-slot__frame,
+.ad-slot--list-mid .ad-slot__frame,
+.ad-unit--team-primary,
+.ad-unit--list-mid {
+    width: 300px;
+    height: 250px;
+}
+
+@media (min-width: 768px) {
+    .ad-slot--home-footer .ad-slot__frame,
+    .ad-slot--list-mid .ad-slot__frame,
+    .ad-slot--list-footer .ad-slot__frame,
+    .ad-unit--home-footer,
+    .ad-unit--list-mid,
+    .ad-unit--list-footer {
+        width: 728px;
+        height: 90px;
+    }
+
+    .ad-slot--team-primary .ad-slot__frame,
+    .ad-unit--team-primary {
+        width: 336px;
+        height: 280px;
+    }
+}
+
+.ad-slot:has(.adsbygoogle[data-ad-status="unfilled"]) .ad-slot__label {
+    visibility: hidden;
+}
+
+.ad-slot:has(.adsbygoogle[data-ad-status="unfilled"]) .ad-slot__frame {
+    background: transparent;
+    border-color: transparent;
+}
+
+@media (max-width: 768px) {
+    html {
+        scroll-padding-bottom: 110px;
+    }
+
+    footer {
+        padding-bottom: 110px;
+    }
 }

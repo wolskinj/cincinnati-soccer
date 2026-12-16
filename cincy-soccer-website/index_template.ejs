@@ -64,6 +64,14 @@
                     <h2>Tournaments</h2>
                 </a>
             </div>
+
+            <%- include('partials/ad-slot', {
+                variant: 'home-footer',
+                slotId: typeof adsense !== 'undefined' && adsense && adsense.slots ? adsense.slots.homeFooter : '',
+                lazy: false,
+                hideOnFilter: false,
+                gridSpan: false
+            }) %>
         </div>
     </main>
 

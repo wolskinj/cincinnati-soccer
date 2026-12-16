@@ -1,0 +1,20 @@
+<%
+    const adConfig = typeof adsense !== 'undefined' && adsense ? adsense : null;
+    const adClient = (adConfig && adConfig.client) ? adConfig.client : 'ca-pub-7915021068737339';
+    const isAdFree = typeof noAds !== 'undefined' && noAds;
+    const isGridSpan = typeof gridSpan !== 'undefined' && gridSpan;
+    const isLazy = typeof lazy !== 'undefined' && lazy;
+    const shouldHideOnFilter = typeof hideOnFilter !== 'undefined' && hideOnFilter;
+    const resolvedSlotId = typeof slotId !== 'undefined' && slotId ? String(slotId).trim() : '';
+%>
+<% if (!isAdFree && resolvedSlotId) { %>
+<aside class="ad-slot ad-slot--<%= variant %><%= isGridSpan ? ' ad-slot--grid-span' : '' %>" aria-label="Advertisement"<% if (shouldHideOnFilter) { %> data-hide-on-filter<% } %>>
+    <span class="ad-slot__label">Advertisement</span>
+    <div class="ad-slot__frame">
+        <ins class="adsbygoogle ad-unit--<%= variant %>"
+             data-ad-client="<%= adClient %>"
+             data-ad-slot="<%= resolvedSlotId %>"<% if (isLazy) { %>
+             data-ad-lazy="true"<% } %>></ins>
+    </div>
+</aside>
+<% } %>
