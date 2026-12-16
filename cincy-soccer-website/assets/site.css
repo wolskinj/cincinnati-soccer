@@ -1474,6 +1474,14 @@ footer a:hover {
 }
 
 @media (min-width: 768px) {
+    .ad-slot--team-primary .ad-slot__frame,
+    .ad-unit--team-primary {
+        width: 336px;
+        height: 280px;
+    }
+}
+
+@media (min-width: 850px) {
     .ad-slot--home-footer .ad-slot__frame,
     .ad-slot--list-mid .ad-slot__frame,
     .ad-slot--list-footer .ad-slot__frame,
@@ -1482,12 +1490,6 @@ footer a:hover {
     .ad-unit--list-footer {
         width: 728px;
         height: 90px;
-    }
-
-    .ad-slot--team-primary .ad-slot__frame,
-    .ad-unit--team-primary {
-        width: 336px;
-        height: 280px;
     }
 }
 
@@ -1500,7 +1502,7 @@ footer a:hover {
     border-color: transparent;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     html {
         scroll-padding-bottom: 110px;
     }

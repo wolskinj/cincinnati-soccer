@@ -18,6 +18,14 @@ function cleanupSessionProfile(profileDir) {
     }
 }
 
+function getPuppeteerLaunchArgs(env = process.env) {
+    const args = ['--disable-dev-shm-usage'];
+    if (env && env.PUPPETEER_NO_SANDBOX === 'true') {
+        args.push('--no-sandbox', '--disable-setuid-sandbox');
+    }
+    return args;
+}
+
 /**
  * Launches a Puppeteer browser and page with request interception
  * blocking non-essential resource types when running headless.
@@ -30,7 +38,7 @@ async function launchOptimizedPage({
 } = {}) {
     const useHeaded = headless === false || (headless === undefined && isHeadedMode());
     const launchOptions = {
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        args: getPuppeteerLaunchArgs(),
         protocolTimeout: 60000
     };
     if (useHeaded) {
@@ -77,6 +85,7 @@ function createCsvWriters(filePath, header) {
 }
 
 module.exports = {
+    getPuppeteerLaunchArgs,
     launchOptimizedPage,
     createCsvWriters,
     createHeadedSessionProfile,

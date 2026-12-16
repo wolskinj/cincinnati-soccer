@@ -59,6 +59,17 @@ function validateConfigAndTournaments() {
         if (!config || typeof config.currentSeason !== 'string' || config.currentSeason.trim() === '') {
             logError("config.js must export a non-empty currentSeason string.");
         }
+        const ads = config && config.adsense;
+        if (!ads || typeof ads.client !== 'string' || !/^ca-pub-\d+$/.test(ads.client.trim())) {
+            logError("config.js adsense.client must be a valid ca-pub-<digits> string.");
+        }
+        const slots = ads && ads.slots;
+        const requiredSlots = ['homeFooter', 'teamPrimary', 'listMid', 'listFooter'];
+        requiredSlots.forEach((slotKey) => {
+            if (!slots || typeof slots[slotKey] !== 'string' || !/^\d+$/.test(slots[slotKey].trim())) {
+                logError(`config.js adsense.slots.${slotKey} must be a numeric slot ID string.`);
+            }
+        });
     } catch (e) {
         logError(`Failed to load config.js: ${e.message}`);
     }
